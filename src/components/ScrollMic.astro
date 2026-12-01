@@ -79,23 +79,41 @@
       canvas.height = Math.max(1, Math.round(r.height * dpr));
     }
 
-    function draw(idx: number) {
+    const usable = (i: number) => !!imgs[i] && ready[i] && imgs[i].naturalWidth > 0;
+
+    function paint(idx: number, alpha: number) {
       const im = imgs[idx];
-      if (!im || !ready[idx] || !im.naturalWidth) return;
       const cw = canvas.width, ch = canvas.height;
       const iw = im.naturalWidth, ih = im.naturalHeight;
       const scale = Math.min(cw / iw, ch / ih);
       const dw = iw * scale, dh = ih * scale;
       const dx = cw - dw;          // jobbra igazítva
       const dy = (ch - dh) / 2;    // függőlegesen középre
-      ctx.clearRect(0, 0, cw, ch);
+      ctx.globalAlpha = alpha;
       ctx.drawImage(im, dx, dy, dw, dh);
     }
 
-    function frameForScroll(): number {
+    // Tört kockapozíció rajzolása: a két szomszédos kocka áttűnése. Enélkül a
+    // mikrofon csak ~28 px görgetésenként lépne egyet (lassú görgetésnél 5–15 fps-nek
+    // látszik, hiába fut a böngésző 60-on). Visszaadja, sikerült-e rajzolni.
+    function draw(pos: number): boolean {
+      const i0 = Math.min(Math.floor(pos), count - 1);
+      const i1 = Math.min(i0 + 1, count - 1);
+      const f = pos - i0;
+      const has0 = usable(i0), has1 = usable(i1);
+      if (!has0 && !has1) return false;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!has1 || f < 0.02) paint(has0 ? i0 : i1, 1);
+      else if (!has0 || f > 0.98) paint(i1, 1);
+      else { paint(i0, 1); paint(i1, f); }
+      ctx.globalAlpha = 1;
+      return true;
+    }
+
+    function posForScroll(): number {
       const max = document.documentElement.scrollHeight - window.innerHeight;
       const p = max > 0 ? Math.min(Math.max(window.scrollY / max, 0), 1) : 0;
-      return Math.round(p * (count - 1));
+      return p * (count - 1);
     }
 
     function darkVisible(): boolean {
@@ -106,32 +124,44 @@
       });
     }
 
+    // A megjelenített pozíció csillapítva követi a görgetést (rövid tehetetlenség):
+    // az egérgörgő ugrásait kisimítja, és a forgás nem áll meg hirtelen.
+    const SMOOTH_MS = 110;
     let raf = 0;
-    let lastIdx = -1;
-    function update() {
+    let pos = -1;      // aktuálisan megjelenített (tört) kockapozíció
+    let drawn = -1;    // utoljára ténylegesen kirajzolt pozíció
+    let lastT = 0;
+    function update(now: number) {
       raf = 0;
-      const idx = reduce ? 0 : frameForScroll();
-      if (idx !== lastIdx) {
-        draw(idx);
-        lastIdx = idx;
+      const target = reduce ? 0 : posForScroll();
+      if (pos < 0 || reduce) {
+        pos = target;
+      } else {
+        const dt = lastT ? Math.min(now - lastT, 50) : 16.7;
+        pos += (target - pos) * (1 - Math.exp(-dt / SMOOTH_MS));
+        if (Math.abs(target - pos) < 0.01) pos = target;
       }
+      lastT = now;
+      if (Math.abs(pos - drawn) > 0.004 && draw(pos)) drawn = pos;
       canvas.style.opacity = darkVisible() ? onOpacity() : '0';
+      if (pos !== target) raf = requestAnimationFrame(update);
+      else lastT = 0;
     }
     function onScroll() {
       if (!raf) raf = requestAnimationFrame(update);
     }
     function onResize() {
       sizeCanvas();
-      lastIdx = -1; // kényszerített újrarajzolás az új mérettel
+      drawn = -1; // kényszerített újrarajzolás az új mérettel
       onScroll();
     }
 
     // Ha a 0. kocka késik, rajzoljuk ki amint kész.
-    if (imgs[0]) imgs[0].decode?.().then(() => { lastIdx = -1; update(); }).catch(() => {});
+    if (imgs[0]) imgs[0].decode?.().then(() => { drawn = -1; onScroll(); }).catch(() => {});
 
     sizeCanvas();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
-    update();
+    update(performance.now());
   })();
 </script>
