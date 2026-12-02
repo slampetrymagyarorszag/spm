@@ -20,6 +20,14 @@ Lemondás után a várólista automatikusan frissül: a következő ember beker�
   - A jelentkezését a rendszer rögzíti, de felfüggeszti.
   - A beléptetőben a „Mégis nevezhet” gombbal oldható fel; ilyenkor a várólista végére kerül.
 
+## Állapot (2026-12-02)
+
+A beállítás kész:
+- **cPanel:** a contest@ továbbít a slampoetrybudapest@gmail.com címre is.
+- **Gmail:** a szűrő a „Jelentkezések” címke alá teszi a leveleket, kiveszi őket a beérkezett levelek közül, és soha nem küldi spambe.
+- **Apps Script:** az „SPM contest-levelek → beléptető” projekt a slampoetrybudapest fiókban fut, 10 percenkénti időzítővel.
+- **Vercel:** a `CONTEST_MAIL_SECRET` be van állítva.
+
 ## Beállítás (egyszer)
 
 1. **cPanel** (`server11.megacp.com:2083`), Email → Forwarders: add hozzá a `contest@slampoetry.hu` → `slampoetrybudapest@gmail.com` továbbítást. A meglévő továbbítókat ne töröld.
