@@ -31,7 +31,7 @@ const toIso = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 };
-const inputStyle = { width: '100%', padding: '10px', borderRadius: 4, border: '1px solid var(--card-border-color)', background: 'var(--card-bg-color)', color: 'inherit' };
+const inputStyle = { width: '100%', boxSizing: 'border-box' as const, padding: '10px', borderRadius: 4, border: '1px solid var(--card-border-color)', background: 'var(--card-bg-color)', color: 'inherit' };
 const newKey = () => Math.random().toString(36).slice(2, 12);
 const monthNames = ['januári', 'februári', 'márciusi', 'áprilisi', 'májusi', 'júniusi', 'júliusi', 'augusztusi', 'szeptemberi', 'októberi', 'novemberi', 'decemberi'];
 
