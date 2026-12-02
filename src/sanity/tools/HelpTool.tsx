@@ -127,7 +127,7 @@ const topics = [
     steps: [
       'Minden jelentkező visszaigazoló levelet kap a contest@ címről: bekerült-e vagy hányadik a várólistán, a lemondási határidővel és egy lemondó gombbal.',
       'A lemondó gomb egy megerősítő oldalt nyit; a lemondás ott, egy újabb kattintással történik meg. Ilyenkor a várólista következője automatikusan bekerül, és emailt kap.',
-      'A contest@ címre írt leveleket a rendszer naponta kétszer, reggel 8 és délután 4 óra körül nézi át (a slampoetrybudapest Gmail „Jelentkezések” címkéje alól). A lemondás a levél küldési idejével számít, így a határidő előtt írt levél akkor sem késői, ha csak később kerül feldolgozásra. Az egyértelmű lemondást a feladó emailcíme alapján automatikusan rögzíti, és visszaigazolást küld.',
+      'A contest@ címre írt leveleket a rendszer a jelentkezési időszakban (a nyitástól a klubest kezdetéig) naponta kétszer, reggel 8 és délután 4 óra körül nézi át (a slampoetrybudapest Gmail „Jelentkezések” címkéje alól). A lemondás a levél küldési idejével számít, így a határidő előtt írt levél akkor sem késői, ha csak később kerül feldolgozásra. Az egyértelmű lemondást a feladó emailcíme alapján automatikusan rögzíti, és visszaigazolást küld.',
       'Ami nem egyértelmű (pl. „lehet, hogy nem tudok jönni”, vagy ismeretlen címről jön), a Beléptetés tetején, az Ellenőrizendő levelek között jelenik meg. Nyisd meg a levelet, szükség esetén rögzítsd a lemondást, majd jelöld elintézettnek.',
     ],
     tip: 'A levelek szövegét nem tároljuk a rendszerben, csak a feladót, az időpontot és a Gmail-linket. A beállítás leírása: scripts/contest-mail/README.md.',

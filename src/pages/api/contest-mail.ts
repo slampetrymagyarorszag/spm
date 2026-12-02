@@ -76,7 +76,10 @@ export const POST: APIRoute = async ({ request }) => {
       // Automatikusan csak a még el nem kezdődött klubot mondjuk le, és csak akkor, ha az
       // illető még nincs bejelölve (egy utólagos „nem tudtam jönni” ne írja felül a távolmaradást).
       const canAuto = (ctx: ClubContext) => !ctx.startsAt || Date.parse(ctx.startsAt) > Date.now();
-      if (intent.kind === 'cancel' && intent.confident && matches.length === 1 && canAuto(matches[0].ctx)
+      // A jelentkezés előtt írt levél (például egy korábbi klubról, a jelentkezési időszakon
+      // kívül érkezett lemondás) nem vonatkozhat erre a jelentkezésre.
+      const writtenAfterSignup = (person: { firstSubmittedAt: string }) => !person.firstSubmittedAt || receivedAt >= person.firstSubmittedAt;
+      if (intent.kind === 'cancel' && intent.confident && matches.length === 1 && canAuto(matches[0].ctx) && writtenAfterSignup(matches[0].person)
         && !matches[0].ctx.rows.some((r) => isPerson(r, matches[0].person.key) && (r.attendance === 'arrived' || r.attendance === 'noShow'))) {
         const { ctx, person } = matches[0];
         await cancelPerson(writeClient, ctx, person.key, 'email', 'lemondás emailben (automatikus)', sentAt);

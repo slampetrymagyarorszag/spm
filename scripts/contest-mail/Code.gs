@@ -3,7 +3,10 @@
  *
  * A slampoetrybudapest@gmail.com fiók Google Apps Script projektjében fut (script.google.com).
  * Naponta kétszer (8 és 16 óra körül) átnézi a „Jelentkezések” címkéjű (a contest@ címről továbbított) leveleket,
- * és az újakat elküldi a https://slampoetry.hu/api/contest-mail végpontnak. A weboldal
+ * és az újakat elküldi a https://slampoetry.hu/api/contest-mail végpontnak, de csak akkor, ha
+ * éppen fut egy havi klub jelentkezése (a nyitástól a klubest kezdetéig). Az időszakokat a
+ * weboldal Jelentkezések beállításaiból olvassa, így a kódot új évadnál sem kell módosítani.
+ * Az időszakon kívül érkezett leveleket a következő időszak első futása adja át. A weboldal
  * dönti el, mi lemondás: az egyértelműeket rögzíti, a többit a beléptető
  * „Ellenőrizendő levelek” listájára teszi.
  *
@@ -15,6 +18,30 @@ var ENDPOINT = 'https://slampoetry.hu/api/contest-mail';
 var LABEL = 'Jelentkezések';
 var OVERLAP_MS = 60 * 60 * 1000; // átfedés, hogy egy késve megjelenő levél se maradjon ki
 var FIRST_RUN_LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
+// A jelentkezési időszakok (nyilvános, gyorsítótárazott lekérdezés, a havi API-keretet nem terheli).
+var SCHEDULE_URL = 'https://8x0yi65e.apicdn.sanity.io/v2024-01-01/data/query/production?query=' + encodeURIComponent(
+  '*[_id == "siteSettings"][0]{monthlyContest{enabled,opensAt,closesAt,startsAt},upcomingMonthlyContests[]{opensAt,closesAt,startsAt}}');
+
+/**
+ * Fut-e most valamelyik havi klub jelentkezése: a nyitástól a klubest kezdetéig (ennek
+ * hiányában a zárásig). Ha az ütemezés nem olvasható, inkább lefut a szinkron.
+ */
+function inRegistrationWindow(now) {
+  try {
+    var res = UrlFetchApp.fetch(SCHEDULE_URL, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return true;
+    var s = JSON.parse(res.getContentText()).result;
+    if (!s) return true;
+    var current = s.monthlyContest && s.monthlyContest.enabled ? [s.monthlyContest] : [];
+    return current.concat(s.upcomingMonthlyContests || []).some(function (club) {
+      var opens = club.opensAt ? Date.parse(club.opensAt) : 0;
+      var ends = Date.parse(club.startsAt || club.closesAt || '');
+      return opens <= now && (isNaN(ends) || now < ends);
+    });
+  } catch (e) {
+    return true;
+  }
+}
 
 function syncContestMail() {
   var props = PropertiesService.getScriptProperties();
@@ -24,6 +51,12 @@ function syncContestMail() {
   if (!label) throw new Error('Nincs „' + LABEL + '” címke a Gmailben.');
 
   var startedAt = Date.now();
+  // Jelentkezési időszakon kívül nem szól a weboldalnak. A LAST_RUN ilyenkor nem változik,
+  // így a közben érkezett levelek a következő időszak első futásakor átkerülnek.
+  if (!inRegistrationWindow(startedAt)) {
+    Logger.log('Nincs futó jelentkezési időszak, a szinkron kimarad.');
+    return;
+  }
   var lastRun = Number(props.getProperty('LAST_RUN') || 0);
   var since = lastRun ? lastRun - OVERLAP_MS : startedAt - FIRST_RUN_LOOKBACK_MS;
 

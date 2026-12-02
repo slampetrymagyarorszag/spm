@@ -182,6 +182,18 @@ describe('contest@ mail processed after the cancellation deadline', () => {
   });
 });
 
+describe('contest@ mail written before the registration', () => {
+  it('sends an older cancellation to review instead of cancelling the new registration', async () => {
+    state.rows.push(sub(1));
+    const before = new Date(Date.parse(state.rows[0].submittedAt) - 3600 * 1000).toISOString();
+    const res = await contestMail({
+      request: new Request('http://localhost/api/contest-mail', { method: 'POST', headers: { Authorization: 'Bearer mail-secret' }, body: JSON.stringify({ messages: [{ id: 'm12', from: 'p1@example.hu', subject: 'Lemondás', body: 'Sajnos nem tudok eljönni.', date: before }] }) }),
+    } as any);
+    expect((await res.json()).results).toEqual([{ id: 'm12', action: 'review' }]);
+    expect(state.rows[0].attendance).toBeUndefined();
+  });
+});
+
 describe('contest@ mail after the club night', () => {
   it('does not turn a no-show into a cancellation', async () => {
     state.settings = { ...state.settings, startsAt: '2020-01-01T18:00:00Z' };

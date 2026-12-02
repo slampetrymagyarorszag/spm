@@ -4,7 +4,7 @@ A havi klub lemondásai három úton jutnak a rendszerbe:
 
 1. **Lemondó link** a visszaigazoló levélben (elsődleges): `/api/club-cancel`.
 2. **Email a contest@ címre**: a cPanel továbbítja a `slampoetrybudapest@gmail.com` fiókba, ott a
-   „Jelentkezések” címkét kapja. A `Code.gs` Apps Script naponta kétszer (8 és 16 óra körül) átadja a weboldalnak
+   „Jelentkezések” címkét kapja. A `Code.gs` Apps Script naponta kétszer (8 és 16 óra körül), de csak futó jelentkezési időszakban (a nyitástól a klubest kezdetéig) átadja a weboldalnak
    (`/api/contest-mail`).
    - Egyértelmű lemondás, amelynek feladója pontosan egy élő jelentkezéssel szerepel: a rendszer automatikusan rögzíti, és visszaigazoló levelet küld.
    - Minden más: a beléptető „Ellenőrizendő levelek” listájára kerül.
@@ -25,7 +25,8 @@ Lemondás után a várólista automatikusan frissül: a következő ember beker�
 A beállítás kész:
 - **cPanel:** a contest@ továbbít a slampoetrybudapest@gmail.com címre is.
 - **Gmail:** a szűrő a „Jelentkezések” címke alá teszi a leveleket, kiveszi őket a beérkezett levelek közül, és soha nem küldi spambe.
-- **Apps Script:** az „SPM contest-levelek → beléptető” projekt a slampoetrybudapest fiókban fut. 2026-12-02 óta naponta kétszer fut, 8–9 és 16–17 óra között (budapesti idő szerint; korábban 10 percenként futott). Az élő kód megegyezik a `Code.gs` fájllal, és az időzítőt is az `installTrigger` állította be.
+- **Apps Script:** az „SPM contest-levelek → beléptető” projekt a slampoetrybudapest fiókban fut. 2026-12-02 óta naponta kétszer fut, 8–9 és 16–17 óra között (budapesti idő szerint; korábban 10 percenként futott). A weboldalnak csak akkor szól, ha valamelyik havi klub jelentkezése éppen fut: az időszakokat a Jelentkezések beállításaiból olvassa (nyilvános Sanity CDN-lekérdezés, nem fogy tőle a havi API-keret), így új évadnál sem kell a kódhoz nyúlni. Ha az ütemezés nem olvasható (például ha a dataset privát lesz), biztonságból mindig lefut.
+- A jelentkezés előtt írt levél nem mondhat le automatikusan egy újabb jelentkezést, az ilyen levél az ellenőrizendők közé kerül. Az élő kód megegyezik a `Code.gs` fájllal, és az időzítőt is az `installTrigger` állította be.
 - A lemondás késői voltát a levél küldési ideje dönti el, nem a feldolgozásé.
 - **Vercel:** a `CONTEST_MAIL_SECRET` be van állítva.
 
