@@ -25,7 +25,7 @@ Lemondás után a várólista automatikusan frissül: a következő ember beker�
 A beállítás kész:
 - **cPanel:** a contest@ továbbít a slampoetrybudapest@gmail.com címre is.
 - **Gmail:** a szűrő a „Jelentkezések” címke alá teszi a leveleket, kiveszi őket a beérkezett levelek közül, és soha nem küldi spambe.
-- **Apps Script:** az „SPM contest-levelek → beléptető” projekt a slampoetrybudapest fiókban fut. 2026-12-02-ig 10 percenként futott; ezután naponta kétszer kell futnia, 8 és 16 óra körül (a Sanity-forgalom miatt). Ehhez a frissített `Code.gs` fájlt kell bemásolni, majd egyszer lefuttatni az `installTrigger` függvényt.
+- **Apps Script:** az „SPM contest-levelek → beléptető” projekt a slampoetrybudapest fiókban fut. 2026-12-02 óta naponta kétszer fut, 8–9 és 16–17 óra között (budapesti idő szerint; korábban 10 percenként futott). Az élő kód megegyezik a `Code.gs` fájllal, és az időzítőt is az `installTrigger` állította be.
 - A lemondás késői voltát a levél küldési ideje dönti el, nem a feldolgozásé.
 - **Vercel:** a `CONTEST_MAIL_SECRET` be van állítva.
 
