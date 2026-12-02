@@ -115,10 +115,22 @@ const topics = [
     steps: [
       'Az estén nyisd meg telefonon a slampoetry.hu/admin oldalt, lépj be, és a felső menüben válaszd a Beléptetés pontot.',
       'Felül válaszd ki a havi klubot; alapból az éppen nyitott vagy a legutóbbi jelenik meg. A kereső név vagy email részletére szűr.',
-      'Amikor valaki megérkezik, koppints a Megérkezett gombra. Ha valaki előre lemondta, jelöld Lemondtának. Egy újabb koppintással visszavonhatod.',
-      'Az est végén az Est lezárása gombbal azok, akik nem érkeztek meg és nem mondták le, „nem jött el” jelölést kapnak.',
+      'A névsor szekciókra bomlik: versenyzők, open mic, várólisták (sorrendben), felfüggesztettek és lemondók. A létszámot (16 + 6) és a klubest kezdetét a Jelentkezések beállításainál adhatod meg.',
+      'Amikor valaki megérkezik, koppints a Megérkezett gombra. Ha valaki szól, hogy nem jön, jelöld Lemondtának: a várólista első embere automatikusan bekerül, és emailt kap. Egy újabb koppintással visszavonhatod.',
+      'Aki kezdésig nem regisztrál, annak a helyére a várólista következője léphet be: őt is a Megérkezett gombbal jelöld.',
+      'Az est végén az Est lezárása gombbal azok, akiknek helyük volt, de nem érkeztek meg és nem mondták le, „nem jött el” jelölést kapnak.',
     ],
-    tip: 'Akinek korábbi klubról lemondás nélküli távolmaradása van, figyelmeztetést kap a neve mellett. A részvétel a Jelentkezők exportjában is megjelenik. Két telefonról is lehet egyszerre beléptetni.',
+    tip: 'Aki a határidő (a klub előtt 2 nappal 20:00) után mond le, ⏰ jelet kap. Aki így mondott le vagy nem jött el, annak a következő klubos jelentkezését a rendszer felfüggeszti; a „Mégis nevezhet” gombbal feloldható (ilyenkor a várólista végére kerül). A részvétel a Jelentkezők exportjában is megjelenik. Két telefonról is lehet egyszerre beléptetni.',
+  },
+  {
+    title: 'Lemondások: link, contest@ levél, várólista', where: 'Beléptetés → Ellenőrizendő levelek',
+    steps: [
+      'Minden jelentkező visszaigazoló levelet kap a contest@ címről: bekerült-e vagy hányadik a várólistán, a lemondási határidővel és egy lemondó gombbal.',
+      'A lemondó gomb egy megerősítő oldalt nyit; a lemondás ott, egy újabb kattintással történik meg. Ilyenkor a várólista következője automatikusan bekerül, és emailt kap.',
+      'A contest@ címre írt leveleket a rendszer 10 percenként átnézi (a slampoetrybudapest Gmail „Jelentkezések” címkéje alól). Az egyértelmű lemondást a feladó emailcíme alapján automatikusan rögzíti, és visszaigazolást küld.',
+      'Ami nem egyértelmű (pl. „lehet, hogy nem tudok jönni”, vagy ismeretlen címről jön), a Beléptetés tetején, az Ellenőrizendő levelek között jelenik meg. Nyisd meg a levelet, szükség esetén rögzítsd a lemondást, majd jelöld elintézettnek.',
+    ],
+    tip: 'A levelek szövegét nem tároljuk a rendszerben, csak a feladót, az időpontot és a Gmail-linket. A beállítás leírása: scripts/contest-mail/README.md.',
   },
   {
     title: 'Nem látszik a változtatás? Gyors hibakeresés', where: 'A szerkesztett bejegyzés és a nyilvános oldal',

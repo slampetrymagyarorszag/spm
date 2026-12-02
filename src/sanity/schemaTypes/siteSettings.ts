@@ -6,6 +6,9 @@ const monthlyContestFields = [
   defineField({ name: 'intro', title: 'Rövid szöveg a felugró ablakban (opcionális)', type: 'text', rows: 2 }),
   defineField({ name: 'opensAt', title: 'Nyitás — mikor jelenjen meg a gomb', type: 'datetime', description: 'Üresen hagyva azonnal látszik (ha bekapcsolt).' }),
   defineField({ name: 'closesAt', title: 'Zárás — mikor tűnjön el', type: 'datetime', description: 'Üresen hagyva nincs automatikus zárás.' }),
+  defineField({ name: 'startsAt', title: 'A klubest kezdete', type: 'datetime', description: 'Ebből számoljuk a lemondási határidőt (2 nappal előtte, 20:00).' }),
+  defineField({ name: 'contestantLimit', title: 'Versenyzői helyek', type: 'number', description: 'Üresen hagyva 16. Aki ezután jelentkezik, várólistára kerül.', validation: (r) => r.integer().min(1) }),
+  defineField({ name: 'openMicLimit', title: 'Open mic helyek', type: 'number', description: 'Üresen hagyva 6.', validation: (r) => r.integer().min(1) }),
 ];
 
 export const siteSettings = defineType({

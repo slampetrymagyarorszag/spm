@@ -51,6 +51,7 @@ export const structure: StructureResolver = S => {
       tool('settings', 'Jelentkezés megnyitása és lezárása', RegistrationSettingsTool),
       tool('export', 'Jelentkezők és Excel / CSV export', SubmissionsExportTool),
       tool('checkin', 'Beléptetés a havi klubon (ki érkezett meg)', CheckInTool),
+      filtered('contestmail', 'Contest-levelek (lemondások)', 'contestMail', '', 'receivedAt'),
       filtered('all', 'Összes beküldés (napló)', 'formSubmission'),
       filtered('monthly', 'Havi klub beküldései', 'formSubmission', 'kind == "havi-klub"'),
       filtered('championship', 'Bajnokság beküldései', 'formSubmission', 'kind == "bajnoksag"'),

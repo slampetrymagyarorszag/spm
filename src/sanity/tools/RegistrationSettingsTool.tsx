@@ -1,5 +1,6 @@
 import { monthlyContestInUse, saveRegistrationSettings, type MonthlyContestSettings } from '../lib/registrationSettings';
 import { useCallback, useEffect, useState } from 'react';
+import { DEFAULT_CONTEST_LIMIT, DEFAULT_OPEN_MIC_LIMIT, cancelDeadline } from '../../lib/clubRoster';
 import { useClient } from 'sanity';
 import { Box, Button, Card, Flex, Heading, Spinner, Stack, Text, TextInput, TextArea } from '@sanity/ui';
 
@@ -78,6 +79,24 @@ export function RegistrationSettingsTool() {
     <input aria-label={label} type="datetime-local" style={inputStyle} value={toLocal(value)} onChange={(e) => onChange(toIso(e.currentTarget.value))} />
     <Text size={1} muted>{hint}</Text>
   </Stack>;
+  const numberField = (label: string, value: number | undefined, fallback: number, onChange: (value: number | undefined) => void) => <Stack space={2}>
+    <Text size={1} weight="semibold">{label}</Text>
+    <TextInput aria-label={label} inputMode="numeric" placeholder={String(fallback)} value={value == null ? '' : String(value)}
+      onChange={(e) => { const v = e.currentTarget.value.trim(); onChange(v === '' ? undefined : Number(v)); }} />
+    <Text size={1} muted>Üresen hagyva {fallback}.</Text>
+  </Stack>;
+  // A klubest kezdete és a helyek száma: ebből számol a várólista és a lemondási határidő.
+  const clubFields = (m: MonthlyContestSettings | null | undefined, onChange: (patch: Partial<MonthlyContestSettings>) => void, prefix = 'Klubest') => {
+    const deadline = cancelDeadline(m?.startsAt);
+    return <Stack space={3}>
+      {dateField(`${prefix} kezdete`, m?.startsAt, (value) => onChange({ startsAt: value }),
+        deadline ? `Lemondási határidő: ${new Date(deadline).toLocaleString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long', hour: '2-digit', minute: '2-digit' })} (2 nappal előtte, 20:00).` : 'Ebből számoljuk a lemondási határidőt (2 nappal előtte, 20:00) és a késői lemondást.')}
+      <Flex gap={3} wrap="wrap">
+        <Box flex={1} style={{ minWidth: 160 }}>{numberField('Versenyzői helyek', m?.contestantLimit, DEFAULT_CONTEST_LIMIT, (value) => onChange({ contestantLimit: value }))}</Box>
+        <Box flex={1} style={{ minWidth: 160 }}>{numberField('Open mic helyek', m?.openMicLimit, DEFAULT_OPEN_MIC_LIMIT, (value) => onChange({ openMicLimit: value }))}</Box>
+      </Flex>
+    </Stack>;
+  };
   const currentState = (enabled?: boolean, from?: string, to?: string) => {
     if (!enabled) return 'Kikapcsolva';
     if (from && new Date(from).getTime() > now) return 'Időzítve — még nem nyílt meg';
@@ -131,6 +150,7 @@ export function RegistrationSettingsTool() {
           {field('Gomb felirata', data.monthlyContest?.buttonLabel, (value) => changeMonthly({ buttonLabel: value }))}
           <Flex gap={3} wrap="wrap"><Box flex={1} style={{ minWidth: 220 }}>{dateField('Jelentkezés nyitása', data.monthlyContest?.opensAt, (value) => changeMonthly({ opensAt: value }), 'Bekapcsolt jelentkezésnél üresen hagyva rögtön megnyílik.')}</Box><Box flex={1} style={{ minWidth: 220 }}>{dateField('Jelentkezés zárása', data.monthlyContest?.closesAt, (value) => changeMonthly({ closesAt: value }), 'Ettől az időponttól a gomb eltűnik, és a rendszer lezárja az űrlapot. Üresen hagyva kézzel zárhatod le.')}</Box></Flex>
           <Stack space={2}><Text size={1} weight="semibold">Rövid szöveg az űrlapban</Text><TextArea value={data.monthlyContest?.intro || ''} onChange={(e) => changeMonthly({ intro: e.currentTarget.value })} /></Stack>
+          {clubFields(data.monthlyContest, changeMonthly)}
         </Stack></Card>
         <Card padding={4} radius={2} border><Stack space={4}>
           <Heading size={1}>Következő havi klub</Heading>
@@ -143,6 +163,7 @@ export function RegistrationSettingsTool() {
               <Box flex={1} style={{ minWidth: 220 }}>{dateField('Következő jelentkezés zárása', data.nextMonthlyContest.closesAt, (value) => changeNext({ closesAt: value }), 'Üresen hagyva kézzel zárhatod le.')}</Box>
             </Flex>
             <Stack space={2}><Text size={1} weight="semibold">Rövid szöveg a következő űrlapban</Text><TextArea aria-label="Rövid szöveg a következő űrlapban" value={data.nextMonthlyContest.intro || ''} onChange={(e) => changeNext({ intro: e.currentTarget.value })} /></Stack>
+            {clubFields(data.nextMonthlyContest, changeNext, 'Következő klubest')}
             <Box><Button text="Váltás a következő klubra" mode="ghost" disabled={busy || monthlyContestInUse(savedMonthly)} onClick={() => save(true)} /></Box>
           </> : <Box><Button text="Következő havi klub előkészítése" mode="ghost" disabled={busy} onClick={prepareNextMonth} /></Box>}
         </Stack></Card>

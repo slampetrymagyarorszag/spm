@@ -44,6 +44,39 @@ export const formSubmission = defineType({
     }),
     defineField({ name: 'attendanceAt', title: 'Részvétel rögzítve', type: 'datetime' }),
     defineField({ name: 'attendanceBy', title: 'Ki rögzítette', type: 'string' }),
+    // Havi klub: helyek, várólista, lemondás (a jelentkezés és a lemondó link tölti ki).
+    defineField({
+      name: 'initialStatus', title: 'Státusz a jelentkezéskor', type: 'string',
+      options: { list: [
+        { title: 'Versenyző', value: 'contestant' },
+        { title: 'Open mic', value: 'openmic' },
+        { title: 'Várólista', value: 'waitlist' },
+        { title: 'Felfüggesztve (előző klub miatt)', value: 'suspended' },
+      ] },
+    }),
+    defineField({ name: 'promotedAt', title: 'Várólistáról bekerült', type: 'datetime' }),
+    defineField({ name: 'cancelledAt', title: 'Lemondás időpontja', type: 'datetime' }),
+    defineField({
+      name: 'cancelChannel', title: 'Lemondás módja', type: 'string',
+      options: { list: [
+        { title: 'Lemondó link', value: 'link' },
+        { title: 'Email a contest@ címre', value: 'email' },
+        { title: 'Kézzel (beléptető)', value: 'manual' },
+      ] },
+    }),
+    defineField({ name: 'lateCancel', title: 'Határidő után mondta le', type: 'boolean' }),
+    defineField({
+      name: 'penaltyReason', title: 'Felfüggesztés oka', type: 'string',
+      options: { list: [
+        { title: 'Az előző klubon határidő után mondta le', value: 'lateCancel' },
+        { title: 'Az előző klubon nem jött el', value: 'noShow' },
+      ] },
+    }),
+    defineField({ name: 'penaltyClub', title: 'Melyik klub miatt', type: 'string' }),
+    defineField({ name: 'penaltyWaivedAt', title: 'Felfüggesztés feloldva', type: 'datetime' }),
+    defineField({ name: 'clubStartsAt', title: 'Klubest kezdete', type: 'datetime' }),
+    defineField({ name: 'contestantLimit', title: 'Versenyzői helyek', type: 'number' }),
+    defineField({ name: 'openMicLimit', title: 'Open mic helyek', type: 'number' }),
   ],
   orderings: [{ title: 'Legújabb', name: 'newest', by: [{ field: 'submittedAt', direction: 'desc' }] }],
   preview: {

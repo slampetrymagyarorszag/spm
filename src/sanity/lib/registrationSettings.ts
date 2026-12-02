@@ -6,6 +6,9 @@ export type MonthlyContestSettings = {
   intro?: string;
   opensAt?: string;
   closesAt?: string;
+  startsAt?: string;
+  contestantLimit?: number;
+  openMicLimit?: number;
 };
 
 export function monthlyContestInUse(monthly?: MonthlyContestSettings | null) {
@@ -21,6 +24,9 @@ export async function saveRegistrationSettings(client: SanityClient, data: any, 
   if (monthly.enabled && !monthly.monthLabel?.trim()) throw new Error('A havi klub megnevezése kötelező, ha be van kapcsolva.');
   if (data.championshipCtaFrom && data.championshipCtaTo && data.championshipCtaFrom >= data.championshipCtaTo) throw new Error('A bajnoki zárásnak a nyitás után kell lennie.');
   if (monthly.opensAt && monthly.closesAt && monthly.opensAt >= monthly.closesAt) throw new Error('A havi klub zárásának a nyitás után kell lennie.');
+  for (const [label, value] of [['versenyzői helyek', monthly.contestantLimit], ['open mic helyek', monthly.openMicLimit]] as const) {
+    if (value != null && !(Number.isInteger(value) && value > 0)) throw new Error(`A ${label} száma pozitív egész legyen.`);
+  }
   await client.createIfNotExists({_id:'siteSettings',_type:'siteSettings'});
   const [published,draft] = await client.getDocuments(['siteSettings','drafts.siteSettings']);
   if (!published) throw new Error('Nem található a beállítás. Próbáld újra.');
@@ -41,7 +47,7 @@ export async function saveRegistrationSettings(client: SanityClient, data: any, 
     _type: 'object',
     ...Object.fromEntries(Object.entries(next).filter(([field, value]) => field !== 'enabled' && value != null)),
   };
-  for (const [path,value] of Object.entries({championshipCtaUrl:data.championshipCtaUrl,championshipCtaIntro:data.championshipCtaIntro,championshipCtaFrom:data.championshipCtaFrom,championshipCtaTo:data.championshipCtaTo,'monthlyContest.intro':monthly.intro,'monthlyContest.opensAt':monthly.opensAt,'monthlyContest.closesAt':monthly.closesAt})) {
+  for (const [path,value] of Object.entries({championshipCtaUrl:data.championshipCtaUrl,championshipCtaIntro:data.championshipCtaIntro,championshipCtaFrom:data.championshipCtaFrom,championshipCtaTo:data.championshipCtaTo,'monthlyContest.intro':monthly.intro,'monthlyContest.opensAt':monthly.opensAt,'monthlyContest.closesAt':monthly.closesAt,'monthlyContest.startsAt':monthly.startsAt,'monthlyContest.contestantLimit':monthly.contestantLimit,'monthlyContest.openMicLimit':monthly.openMicLimit})) {
     if (value) set[path]=value; else unset.push(path);
   }
   const tx=client.transaction();

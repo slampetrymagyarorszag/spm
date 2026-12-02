@@ -64,7 +64,7 @@ const intro = mc?.intro || '';
             <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" />
 
             <button type="submit" class="mt-1 rounded-lg bg-accent px-5 py-3 font-semibold text-ink transition hover:opacity-90">{t(lang, 'events.submitApplication')}</button>
-            <p class="mc-status text-sm" role="status" aria-live="polite" data-sending={t(lang, 'form.statusSending')} data-ok={t(lang, 'form.successMonthly')} data-err={t(lang, 'form.statusError')} data-neterr={t(lang, 'form.statusNetworkError')}></p>
+            <p class="mc-status text-sm" role="status" aria-live="polite" data-sending={t(lang, 'form.statusSending')} data-ok={t(lang, 'form.successMonthly')} data-waitlist={t(lang, 'form.waitlistMonthly')} data-suspended={t(lang, 'form.suspendedMonthly')} data-err={t(lang, 'form.statusError')} data-neterr={t(lang, 'form.statusNetworkError')}></p>
           </form>
         </div>
       </div>
@@ -139,10 +139,12 @@ const intro = mc?.intro || '';
         const json = await res.json();
         if (res.ok && json.ok) {
           trackRegistration("monthly_contest");
-          status.textContent = status.dataset.ok ?? 'Köszönjük a jelentkezést!';
-          status.style.color = '#7CFFB2';
+          const waitlisted = json.status === 'waitlist' && json.position;
+          const suspended = json.status === 'suspended';
+          status.textContent = waitlisted ? (status.dataset.waitlist ?? '').replace('{n}', String(json.position)) : suspended ? status.dataset.suspended ?? '' : status.dataset.ok ?? 'Köszönjük a jelentkezést!';
+          status.style.color = suspended ? '#FFD27C' : '#7CFFB2';
           form.reset();
-          setTimeout(closeModal, 1500);
+          setTimeout(closeModal, waitlisted || suspended ? 8000 : 1500);
         } else {
           status.textContent = json.error ?? status.dataset.err ?? 'Hiba történt.';
           status.style.color = '#ff8da1';
