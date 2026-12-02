@@ -27,8 +27,13 @@ export async function saveRegistrationSettings(client: SanityClient, data: any, 
   for (const [label, value] of [['versenyzői helyek', monthly.contestantLimit], ['open mic helyek', monthly.openMicLimit]] as const) {
     if (value != null && !(Number.isInteger(value) && value > 0)) throw new Error(`A ${label} száma pozitív egész legyen.`);
   }
-  await client.createIfNotExists({_id:'siteSettings',_type:'siteSettings'});
-  const [published,draft] = await client.getDocuments(['siteSettings','drafts.siteSettings']);
+  // A createIfNotExists meglévő dokumentumon is új revíziót ad, ezért csak hiányzó beállításnál
+  // fut; különben a revízióellenőrzés minden mentést „Más is módosította” hibával utasítana el.
+  let [published,draft] = await client.getDocuments(['siteSettings','drafts.siteSettings']);
+  if (!published) {
+    await client.createIfNotExists({_id:'siteSettings',_type:'siteSettings'});
+    [published,draft] = await client.getDocuments(['siteSettings','drafts.siteSettings']);
+  }
   if (!published) throw new Error('Nem található a beállítás. Próbáld újra.');
   if (data._rev && data._rev !== published._rev) throw new Error('Más is módosította a beállításokat. Töltsd újra a felületet, és ellenőrizd az időpontokat.');
   if (activateNext && monthlyContestInUse(published.monthlyContest as MonthlyContestSettings | undefined)) {

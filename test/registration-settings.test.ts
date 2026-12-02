@@ -7,6 +7,28 @@ it('updates only registration fields on both published settings and an existing 
  expect(calls.map(c=>[c.id,c.rev])).toEqual([['siteSettings','p1'],['drafts.siteSettings','d1']]);
  expect(calls[0].fields['monthlyContest.monthLabel']).toBe('December');expect(calls[0].fields.home).toBeUndefined();expect(tx.commit).toHaveBeenCalledOnce();
 });
+it('does not touch existing settings before the revision check', async () => {
+  const tx = { patch: vi.fn().mockReturnThis(), commit: vi.fn() };
+  const client: any = {
+    createIfNotExists: vi.fn(),
+    getDocuments: vi.fn().mockResolvedValue([{ _id: 'siteSettings', _rev: 'p1' }]),
+    transaction: () => tx,
+  };
+  await saveRegistrationSettings(client, { _rev: 'p1', monthlyContest: { enabled: false } });
+  expect(client.createIfNotExists).not.toHaveBeenCalled();
+  expect(tx.commit).toHaveBeenCalledOnce();
+});
+it('creates missing settings before saving', async () => {
+  const tx = { patch: vi.fn().mockReturnThis(), commit: vi.fn() };
+  const client: any = {
+    createIfNotExists: vi.fn(),
+    getDocuments: vi.fn().mockResolvedValueOnce([null, null]).mockResolvedValueOnce([{ _id: 'siteSettings', _rev: 'new' }]),
+    transaction: () => tx,
+  };
+  await saveRegistrationSettings(client, { monthlyContest: { enabled: false } });
+  expect(client.createIfNotExists).toHaveBeenCalledOnce();
+  expect(tx.commit).toHaveBeenCalledOnce();
+});
 it('rejects stale settings and invalid time windows before writing',async()=>{
  const client:any={createIfNotExists:vi.fn(),getDocuments:vi.fn().mockResolvedValue([{_id:'siteSettings',_rev:'new'}]),transaction:vi.fn()};
  await expect(saveRegistrationSettings(client,{_rev:'old'})).rejects.toThrow(/Más is/);expect(client.transaction).not.toHaveBeenCalled();
