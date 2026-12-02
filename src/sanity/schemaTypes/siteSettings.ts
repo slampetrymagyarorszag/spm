@@ -121,7 +121,13 @@ export const siteSettings = defineType({
       ],
     }),
     defineField({
-      name: 'nextMonthlyContest', group: 'advanced', hidden: true, title: 'Következő havi klub piszkozata', type: 'object',
+      name: 'upcomingMonthlyContests', group: 'advanced', hidden: true, title: 'Ütemezett havi klubok', type: 'array',
+      description: 'A Jelentkezések beállításai eszközben szerkeszthető. A nyitási időpontjában mindegyik automatikusan átveszi az aktuális klub helyét.',
+      of: [{ type: 'object', name: 'scheduledMonthlyContest', title: 'Ütemezett klub', fields: monthlyContestFields, preview: { select: { title: 'monthLabel', subtitle: 'opensAt' } } }],
+    }),
+    // Régi, egyelemes mező: a következő mentéskor átkerül az ütemezett klubok közé.
+    defineField({
+      name: 'nextMonthlyContest', group: 'advanced', hidden: true, title: 'Következő havi klub piszkozata (régi)', type: 'object',
       fields: monthlyContestFields,
     }),
     defineField({

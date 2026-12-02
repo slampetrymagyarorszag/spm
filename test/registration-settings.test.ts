@@ -35,9 +35,10 @@ it('rejects stale settings and invalid time windows before writing',async()=>{
  await expect(saveRegistrationSettings(client,{monthlyContest:{opensAt:'2026-12-02',closesAt:'2026-12-01'}})).rejects.toThrow(/zárás/);
 });
 
-it('saves the January draft separately while preserving the December window', async () => {
-  const december = { enabled: true, monthLabel: '2026. decemberi klub', closesAt: '2026-12-02T16:00:00Z' };
-  const january = { monthLabel: '2027. januári klub', opensAt: '2026-12-18T09:00:00Z' };
+it('schedules several upcoming clubs and migrates the old single draft field', async () => {
+  const december = { enabled: true, monthLabel: '2026. decemberi klub', closesAt: '2026-12-02T18:00:00Z' };
+  const january = { _key: 'jan', monthLabel: '2027. januári klub', opensAt: '2026-12-20T23:00:00Z', closesAt: '2027-01-06T18:00:00Z' };
+  const february = { monthLabel: '2027. februári klub', opensAt: '2027-01-17T23:00:00Z', closesAt: '2027-02-03T18:00:00Z' };
   const patch = {
     ifRevisionId: vi.fn().mockReturnThis(),
     setIfMissing: vi.fn().mockReturnThis(),
@@ -51,17 +52,28 @@ it('saves the January draft separately while preserving the December window', as
     transaction: () => tx,
   };
 
-  await saveRegistrationSettings(client, { _rev: 'p1', monthlyContest: december, nextMonthlyContest: january });
-  expect(patch.set).toHaveBeenCalledWith(expect.objectContaining({
-    'monthlyContest.enabled': true,
-    'monthlyContest.monthLabel': december.monthLabel,
-    'monthlyContest.closesAt': december.closesAt,
-    nextMonthlyContest: { _type: 'object', ...january },
-  }));
+  await saveRegistrationSettings(client, { _rev: 'p1', monthlyContest: december, upcomingMonthlyContests: [february, january] });
+  const fields = patch.set.mock.calls[0][0];
+  expect(fields['monthlyContest.closesAt']).toBe(december.closesAt);
+  expect(fields.upcomingMonthlyContests.map((m: any) => m.monthLabel)).toEqual([january.monthLabel, february.monthLabel]);
+  expect(fields.upcomingMonthlyContests[0]).toMatchObject({ _key: 'jan', _type: 'scheduledMonthlyContest' });
+  expect(fields.upcomingMonthlyContests[1]._key).toBeTruthy();
+  expect(patch.unset).toHaveBeenCalledWith(expect.arrayContaining(['nextMonthlyContest']));
+});
+
+it('rejects incomplete or overlapping schedules before writing', async () => {
+  const client: any = { createIfNotExists: vi.fn(), getDocuments: vi.fn(), transaction: vi.fn() };
+  const december = { enabled: true, monthLabel: '2026. decemberi klub', closesAt: '2026-12-02T18:00:00Z' };
+  const january = { monthLabel: '2027. januári klub', opensAt: '2026-12-20T23:00:00Z', closesAt: '2027-01-06T18:00:00Z' };
+  await expect(saveRegistrationSettings(client, { monthlyContest: december, upcomingMonthlyContests: [{ monthLabel: '2027. januári klub', opensAt: january.opensAt }] })).rejects.toThrow(/nyitását és zárását/);
+  await expect(saveRegistrationSettings(client, { monthlyContest: december, upcomingMonthlyContests: [january, { ...january }] })).rejects.toThrow(/már szerepel/);
+  await expect(saveRegistrationSettings(client, { monthlyContest: december, upcomingMonthlyContests: [january, { monthLabel: 'Február', opensAt: '2027-01-01T00:00:00Z', closesAt: '2027-02-03T18:00:00Z' }] })).rejects.toThrow(/zárása előtt/);
+  await expect(saveRegistrationSettings(client, { monthlyContest: { enabled: true, monthLabel: 'December' }, upcomingMonthlyContests: [january] })).rejects.toThrow(/zárási időt/);
+  expect(client.getDocuments).not.toHaveBeenCalled();
 });
 
 it('requires the published club to close before activating its successor', async () => {
-  const nextMonthlyContest = { monthLabel: '2027. januári klub' };
+  const upcomingMonthlyContests = [{ monthLabel: '2027. januári klub' }];
   const patch = {
     ifRevisionId: vi.fn().mockReturnThis(),
     setIfMissing: vi.fn().mockReturnThis(),
@@ -77,13 +89,13 @@ it('requires the published club to close before activating its successor', async
     transaction: () => tx,
   };
 
-  await expect(saveRegistrationSettings(client, { _rev: 'p1', nextMonthlyContest }, true)).rejects.toThrow(/zárd le/);
+  await expect(saveRegistrationSettings(client, { _rev: 'p1', upcomingMonthlyContests }, true)).rejects.toThrow(/zárd le/);
   expect(tx.commit).not.toHaveBeenCalled();
-  await saveRegistrationSettings(client, { _rev: 'p1', nextMonthlyContest }, true);
+  await saveRegistrationSettings(client, { _rev: 'p1', upcomingMonthlyContests }, true);
   expect(patch.set).toHaveBeenCalledWith(expect.objectContaining({
     'monthlyContest.enabled': true,
-    'monthlyContest.monthLabel': nextMonthlyContest.monthLabel,
+    'monthlyContest.monthLabel': upcomingMonthlyContests[0].monthLabel,
   }));
-  expect(patch.unset).toHaveBeenCalledWith(expect.arrayContaining(['nextMonthlyContest']));
+  expect(patch.unset).toHaveBeenCalledWith(expect.arrayContaining(['nextMonthlyContest', 'upcomingMonthlyContests']));
   expect(tx.commit).toHaveBeenCalledOnce();
 });

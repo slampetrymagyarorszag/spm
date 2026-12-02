@@ -11,6 +11,7 @@ import {
 } from './clubRoster';
 import { cancelUrl } from './clubToken';
 import { promotionMail } from './clubMail';
+import { MONTHLY_CONTEST_QUERY, resolveMonthlyContest, type MonthlyContestDoc } from './monthlyContestSchedule';
 
 const envOf = (k: string): string | undefined => (import.meta.env as any)?.[k] ?? process.env[k];
 
@@ -27,7 +28,10 @@ export type ClubContext = { club: string; rows: ClubRow[]; startsAt: string | nu
 export type ClubSettings = { monthLabel?: string; startsAt?: string; contestantLimit?: number; openMicLimit?: number };
 
 const ROW_FIELDS = '_id,_rev,name,email,entryType,submittedAt,attendance,attendanceAt,initialStatus,promotedAt,cancelledAt,lateCancel,penaltyReason,penaltyClub,penaltyWaivedAt,contextLabel,clubStartsAt,contestantLimit,openMicLimit';
-export const SETTINGS_QUERY = '*[_id == "siteSettings"][0].monthlyContest{monthLabel,startsAt,contestantLimit,openMicLimit}';
+/** Az éppen érvényes havi klub beállításai (az ütemezett váltást is figyelembe véve). */
+export async function currentClubSettings(client: SanityClient, now = Date.now()): Promise<ClubSettings | null> {
+  return resolveMonthlyContest(await client.fetch<MonthlyContestDoc | null>(MONTHLY_CONTEST_QUERY), now).current;
+}
 
 /** Az aktuális klub létszáma; ha nincs megadva, a szabályzat szerinti 16 + 6 hely. */
 export const currentLimits = (s?: ClubSettings | null): { contest: number; openMic: number } => ({
@@ -42,7 +46,7 @@ export const currentLimits = (s?: ClubSettings | null): { contest: number; openM
 export async function loadClub(client: SanityClient, club: string): Promise<ClubContext> {
   const [rows, settings] = await Promise.all([
     client.fetch<ClubRow[]>(`*[_type == "formSubmission" && kind == "havi-klub" && contextLabel == $club && !(_id in path("drafts.**"))]{${ROW_FIELDS}}`, { club }),
-    client.fetch<ClubSettings | null>(SETTINGS_QUERY),
+    currentClubSettings(client),
   ]);
   const list = Array.isArray(rows) ? rows : [];
   const isCurrent = (settings?.monthLabel || '').trim() === club.trim();
@@ -122,7 +126,7 @@ export async function reconcileClub(client: SanityClient, club: string, opts: { 
 /** Azok a klubok, amelyeknél még számít a várólista: az aktuális, és amelyik még nem kezdődött el. */
 export async function activeClubs(client: SanityClient, now = new Date()): Promise<string[]> {
   const [current, upcoming] = await Promise.all([
-    client.fetch<string | null>('*[_id == "siteSettings"][0].monthlyContest.monthLabel'),
+    currentClubSettings(client, now.getTime()).then((s) => s?.monthLabel ?? null),
     client.fetch<string[]>('array::unique(*[_type == "formSubmission" && kind == "havi-klub" && clubStartsAt > $now].contextLabel)', { now: now.toISOString() }),
   ]);
   return [...new Set([typeof current === 'string' ? current.trim() : '', ...(Array.isArray(upcoming) ? upcoming : [])].filter(Boolean))];

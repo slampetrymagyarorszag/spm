@@ -27,9 +27,7 @@ function apply(rec: { id: string; set?: any; unset?: string[] }) {
 
 const fetchMock = vi.hoisted(() => vi.fn());
 fetchMock.mockImplementation(async (q: string, params: any = {}) => {
-  if (q.includes('siteSettings') && q.includes('monthLabel,startsAt')) return state.settings;
-  if (q.includes('siteSettings') && q.includes('monthlyContest{')) return state.settings;
-  if (q.includes('monthlyContest.monthLabel')) return state.settings.monthLabel;
+  if (q.includes('upcomingMonthlyContests')) return { monthlyContest: state.settings };
   if (q.includes('array::unique')) return [];
   if (q.includes('contextLabel == $club')) return state.rows.filter((r) => r.contextLabel === params.club);
   if (q.includes('_id == $id][0]{')) return state.rows.find((r) => r._id === params.id) ?? null;

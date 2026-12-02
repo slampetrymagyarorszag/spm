@@ -1,4 +1,5 @@
 import { monthlyContestInUse, saveRegistrationSettings, type MonthlyContestSettings } from '../lib/registrationSettings';
+import { resolveMonthlyContest } from '../../lib/monthlyContestSchedule';
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_CONTEST_LIMIT, DEFAULT_OPEN_MIC_LIMIT, cancelDeadline } from '../../lib/clubRoster';
 import { useClient } from 'sanity';
@@ -14,6 +15,7 @@ type Settings = {
   championshipCtaFrom?: string;
   championshipCtaTo?: string;
   monthlyContest?: MonthlyContestSettings;
+  upcomingMonthlyContests?: MonthlyContestSettings[];
   nextMonthlyContest?: MonthlyContestSettings | null;
 };
 
@@ -30,6 +32,7 @@ const toIso = (value: string) => {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 };
 const inputStyle = { width: '100%', padding: '10px', borderRadius: 4, border: '1px solid var(--card-border-color)', background: 'var(--card-bg-color)', color: 'inherit' };
+const newKey = () => Math.random().toString(36).slice(2, 12);
 const monthNames = ['januári', 'februári', 'márciusi', 'áprilisi', 'májusi', 'júniusi', 'júliusi', 'augusztusi', 'szeptemberi', 'októberi', 'novemberi', 'decemberi'];
 
 export function RegistrationSettingsTool() {
@@ -39,13 +42,26 @@ export function RegistrationSettingsTool() {
   const [savedMonthly, setSavedMonthly] = useState<MonthlyContestSettings>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [promotedNote, setPromotedNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     setError(null);
     try {
-      const settings = await client.fetch<Settings | null>('*[_id == "siteSettings"][0]{_rev,championshipCtaEnabled,championshipCtaLabel,championshipCtaUrl,championshipCtaIntro,championshipDays,championshipCtaFrom,championshipCtaTo,monthlyContest,nextMonthlyContest}', {}, {perspective: 'raw'});
-      setData(settings || {});
-      setSavedMonthly(settings?.monthlyContest);
+      const settings = await client.fetch<Settings | null>('*[_id == "siteSettings"][0]{_rev,championshipCtaEnabled,championshipCtaLabel,championshipCtaUrl,championshipCtaIntro,championshipDays,championshipCtaFrom,championshipCtaTo,monthlyContest,upcomingMonthlyContests,nextMonthlyContest}', {}, {perspective: 'raw'});
+      // A nyitási idő nélküli tételek (régi piszkozat) is látsszanak, hogy pótolni lehessen.
+      const raw = [...(settings?.upcomingMonthlyContests || [])];
+      const legacy = settings?.nextMonthlyContest;
+      if (legacy?.monthLabel?.trim() && !raw.some((m) => m.monthLabel?.trim() === legacy.monthLabel?.trim())) raw.push(legacy);
+      const resolved = resolveMonthlyContest({ monthlyContest: settings?.monthlyContest, upcomingMonthlyContests: raw });
+      const unscheduled = raw.filter((m) => !m.opensAt);
+      const current = resolved.current || undefined;
+      const upcoming = [...resolved.upcoming, ...unscheduled].map((m) => ({ ...m, _key: m._key || newKey() }));
+      const { nextMonthlyContest: _legacy, ...rest } = settings || {};
+      setData({ ...rest, monthlyContest: current, upcomingMonthlyContests: upcoming });
+      setSavedMonthly(current);
+      setPromotedNote(resolved.promoted && current?.monthLabel
+        ? `A(z) ${current.monthLabel} jelentkezése az ütemezés szerint automatikusan átvette az aktuális helyet. Mentéskor ez rögzül.`
+        : null);
     } catch (e: any) { setError(e?.message || 'Nem sikerült betölteni a beállításokat.'); }
   }, [client]);
   useEffect(() => { load(); }, [load]);
@@ -65,8 +81,12 @@ export function RegistrationSettingsTool() {
     setData((old) => ({ ...(old || {}), monthlyContest: { ...(old?.monthlyContest || {}), ...patch } }));
     setMessage(null);
   };
-  const changeNext = (patch: Partial<MonthlyContestSettings>) => {
-    setData((old) => ({ ...old, nextMonthlyContest: { ...old?.nextMonthlyContest, ...patch } }));
+  const changeUpcoming = (key: string | undefined, patch: Partial<MonthlyContestSettings>) => {
+    setData((old) => ({ ...old, upcomingMonthlyContests: (old?.upcomingMonthlyContests || []).map((m) => m._key === key ? { ...m, ...patch } : m) }));
+    setMessage(null);
+  };
+  const removeUpcoming = (key: string | undefined) => {
+    setData((old) => ({ ...old, upcomingMonthlyContests: (old?.upcomingMonthlyContests || []).filter((m) => m._key !== key) }));
     setMessage(null);
   };
   const field = (label: string, value: string | undefined, onChange: (value: string) => void, hint?: string) => <Stack space={2}>
@@ -103,20 +123,22 @@ export function RegistrationSettingsTool() {
     if (to && new Date(to).getTime() <= now) return 'Lezárult';
     return 'Aktív az aktuális beállítások szerint';
   };
-  const prepareNextMonth = () => {
-    const monthly = data?.monthlyContest || {};
-    const match = monthly.monthLabel?.match(/^(\d{4})\.\s*(.+?)\s+klub$/i);
+  // Új ütemezett klub a sor végére: a megnevezés az utolsó klub utáni hónap.
+  const addUpcoming = () => {
+    const list = data?.upcomingMonthlyContests || [];
+    const last = list[list.length - 1] || data?.monthlyContest || {};
+    const match = last.monthLabel?.match(/^(\d{4})\.\s*(.+?)\s+klub$/i);
     const index = match ? monthNames.findIndex((name) => name === match[2].toLowerCase()) : -1;
     const nextIndex = (index + 1) % 12;
     const nextYear = match ? Number(match[1]) + (nextIndex === 0 ? 1 : 0) : undefined;
-    changeNext({
-      buttonLabel: monthly.buttonLabel,
+    const item: MonthlyContestSettings = {
+      _key: newKey(),
+      buttonLabel: last.buttonLabel || data?.monthlyContest?.buttonLabel,
       monthLabel: index >= 0 && nextYear ? `${nextYear}. ${monthNames[nextIndex]} klub` : '',
-      opensAt: undefined,
-      closesAt: undefined,
-    });
+    };
+    setData((old) => ({ ...old, upcomingMonthlyContests: [...(old?.upcomingMonthlyContests || []), item] }));
     setError(null);
-    setMessage('A következő hónap piszkozata elkészült. Ellenőrizd a nevét és az időpontokat, majd mentsd a beállításokat.');
+    setMessage('Új klub került az ütemezés végére. Add meg a jelentkezés nyitását, zárását és a klubest kezdetét, majd mentsd a beállításokat.');
   };
 
   const save = async (activateNext = false) => {
@@ -126,7 +148,7 @@ export function RegistrationSettingsTool() {
       await saveRegistrationSettings(client, data, activateNext);
       await load();
       setMessage(activateNext
-        ? 'A következő klub mostantól az aktuális klub. A jelentkezés a beállított nyitástól érhető el.'
+        ? 'A legközelebbi ütemezett klub mostantól az aktuális klub. A jelentkezés a beállított nyitástól érhető el.'
         : 'A beállítások mentve. A nyilvános oldal néhány percen belül frissül.');
     } catch (e: any) { setError(e?.message || 'Nem sikerült menteni.'); }
     finally { setBusy(false); }
@@ -136,11 +158,12 @@ export function RegistrationSettingsTool() {
     <Stack space={5} style={{ maxWidth: 850 }}>
       <Stack space={2}>
         <Heading size={2}>Jelentkezések beállításai</Heading>
-        <Text size={1} muted>Itt állíthatod be a főoldali jelentkezések időpontjait. A következő havi klubot külön piszkozatban készítheted elő.</Text>
+        <Text size={1} muted>Itt állíthatod be a főoldali jelentkezések időpontjait. A következő havi klubokat előre ütemezheted: a nyitási időpontjukban automatikusan átveszik az aktuális helyet.</Text>
         <Text size={1} muted>Az időpontokat a böngésződ időzónájában látod ({Intl.DateTimeFormat().resolvedOptions().timeZone}).</Text>
       </Stack>
       {error && <Card padding={3} radius={2} tone="critical"><Text>{error}</Text></Card>}
       {message && <Card padding={3} radius={2} tone="positive"><Text>{message}</Text></Card>}
+      {promotedNote && <Card padding={3} radius={2} tone="caution"><Text>{promotedNote}</Text></Card>}
       {!data && !error ? <Flex gap={2} align="center"><Spinner /><Text>Betöltés…</Text></Flex> : data ? <>
         <Card padding={4} radius={2} border><Stack space={4}>
           <Heading size={1}>Aktuális havi klub</Heading>
@@ -153,19 +176,24 @@ export function RegistrationSettingsTool() {
           {clubFields(data.monthlyContest, changeMonthly)}
         </Stack></Card>
         <Card padding={4} radius={2} border><Stack space={4}>
-          <Heading size={1}>Következő havi klub</Heading>
-          <Text size={1} muted>A piszkozat mentésével előre megadhatod a következő klub adatait. A piszkozatot a Jelentkezési beállítások mentése gombbal mentheted. Váltani az aktuális jelentkezés lezárása után tudsz.</Text>
-          {data.nextMonthlyContest ? <>
-            {field('Következő klub megnevezése', data.nextMonthlyContest.monthLabel, (value) => changeNext({ monthLabel: value }))}
-            {field('Következő klub gombfelirata', data.nextMonthlyContest.buttonLabel, (value) => changeNext({ buttonLabel: value }))}
-            <Flex gap={3} wrap="wrap">
-              <Box flex={1} style={{ minWidth: 220 }}>{dateField('Következő jelentkezés nyitása', data.nextMonthlyContest.opensAt, (value) => changeNext({ opensAt: value }), 'Üresen hagyva a váltás után rögtön megnyílik.')}</Box>
-              <Box flex={1} style={{ minWidth: 220 }}>{dateField('Következő jelentkezés zárása', data.nextMonthlyContest.closesAt, (value) => changeNext({ closesAt: value }), 'Üresen hagyva kézzel zárhatod le.')}</Box>
+          <Heading size={1}>Ütemezett havi klubok</Heading>
+          <Text size={1} muted>Minden klubhoz add meg a jelentkezés nyitását és zárását. Amikor az előző klub jelentkezése lezárult és elérkezik a következő nyitása, az oldal magától átvált rá: a gomb megjelenik, a jelentkezések és a beléptető már ehhez a klubhoz tartoznak. Az ütemezést a Jelentkezési beállítások mentése gombbal mentheted.</Text>
+          {(data.upcomingMonthlyContests || []).map((m, index) => <Card key={m._key} padding={3} radius={2} border tone={index === 0 ? 'primary' : 'default'}><Stack space={4}>
+            <Flex align="center" justify="space-between" gap={3} wrap="wrap">
+              <Text weight="semibold">{m.monthLabel || 'Új klub'}{m.opensAt ? ` — nyitás: ${new Date(m.opensAt).toLocaleString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long', hour: '2-digit', minute: '2-digit' })}` : ' — nincs nyitási időpont'}</Text>
+              <Button text="Eltávolítás" mode="bleed" tone="critical" disabled={busy} onClick={() => removeUpcoming(m._key)} />
             </Flex>
-            <Stack space={2}><Text size={1} weight="semibold">Rövid szöveg a következő űrlapban</Text><TextArea aria-label="Rövid szöveg a következő űrlapban" value={data.nextMonthlyContest.intro || ''} onChange={(e) => changeNext({ intro: e.currentTarget.value })} /></Stack>
-            {clubFields(data.nextMonthlyContest, changeNext, 'Következő klubest')}
-            <Box><Button text="Váltás a következő klubra" mode="ghost" disabled={busy || monthlyContestInUse(savedMonthly)} onClick={() => save(true)} /></Box>
-          </> : <Box><Button text="Következő havi klub előkészítése" mode="ghost" disabled={busy} onClick={prepareNextMonth} /></Box>}
+            {field('Klub megnevezése', m.monthLabel, (value) => changeUpcoming(m._key, { monthLabel: value }), 'Például: 2027. márciusi klub. Ez alapján lehet később külön exportálni.')}
+            {field('Gomb felirata', m.buttonLabel, (value) => changeUpcoming(m._key, { buttonLabel: value }))}
+            <Flex gap={3} wrap="wrap">
+              <Box flex={1} style={{ minWidth: 220 }}>{dateField('Jelentkezés nyitása', m.opensAt, (value) => changeUpcoming(m._key, { opensAt: value }), 'Ettől kezdve ez lesz az aktuális klub (ha az előző már lezárult).')}</Box>
+              <Box flex={1} style={{ minWidth: 220 }}>{dateField('Jelentkezés zárása', m.closesAt, (value) => changeUpcoming(m._key, { closesAt: value }), 'Ettől az időponttól a gomb eltűnik, és a rendszer lezárja az űrlapot.')}</Box>
+            </Flex>
+            <Stack space={2}><Text size={1} weight="semibold">Rövid szöveg az űrlapban</Text><TextArea aria-label={`Rövid szöveg: ${m.monthLabel || 'új klub'}`} value={m.intro || ''} onChange={(e) => changeUpcoming(m._key, { intro: e.currentTarget.value })} /></Stack>
+            {clubFields(m, (patch) => changeUpcoming(m._key, patch))}
+            {index === 0 && <Box><Button text="Váltás most erre a klubra" mode="ghost" disabled={busy || monthlyContestInUse(savedMonthly)} onClick={() => save(true)} /></Box>}
+          </Stack></Card>)}
+          <Box><Button text="Következő havi klub hozzáadása" mode="ghost" disabled={busy} onClick={addUpcoming} /></Box>
         </Stack></Card>
         <Card padding={4} radius={2} border><Stack space={4}>
           <Heading size={1}>Országos bajnokság</Heading>

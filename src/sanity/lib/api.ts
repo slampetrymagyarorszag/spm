@@ -1,4 +1,5 @@
 import { SITE_SETTINGS_QUERY } from './queries';
+import { publicMonthlyContest, type MonthlyContest, type MonthlyContestDoc } from '../../lib/monthlyContestSchedule';
 
 export type SiteSettings = {
   title: string;
@@ -15,14 +16,7 @@ export type SiteSettings = {
     heroStickerEn?: string; heroTitleEn?: string; heroLeadEn?: string;
     primaryCtaLabelEn?: string; secondaryCtaLabelEn?: string;
   };
-  monthlyContest?: {
-    enabled?: boolean;
-    monthLabel?: string;
-    buttonLabel?: string;
-    intro?: string;
-    opensAt?: string;
-    closesAt?: string;
-  };
+  monthlyContest?: MonthlyContest;
   emails?: EmailSettings;
   championshipCtaEnabled?: boolean;
   championshipCtaLabel?: string;
@@ -51,7 +45,11 @@ type Fetcher = { fetch: (query: string, params?: Record<string, any>) => Promise
 // Üres dataset esetén nincs siteSettings dokumentum, ezért null is lehet a válasz.
 // A hívók (pl. BaseLayout) kötelesek kezelni a null esetet.
 export async function getSiteSettings(client: Fetcher): Promise<SiteSettings | null> {
-  return (await client.fetch(SITE_SETTINGS_QUERY)) as SiteSettings | null;
+  const settings = (await client.fetch(SITE_SETTINGS_QUERY)) as (SiteSettings & MonthlyContestDoc) | null;
+  if (!settings) return null;
+  // A gomb mindig az érvényes vagy a következő ütemezett havi klubot mutatja.
+  const { upcomingMonthlyContests: _upcoming, nextMonthlyContest: _next, ...rest } = settings;
+  return { ...rest, monthlyContest: publicMonthlyContest(settings) ?? undefined };
 }
 
 export type PostListItem = {

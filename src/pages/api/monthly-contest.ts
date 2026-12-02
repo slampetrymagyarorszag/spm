@@ -9,6 +9,7 @@ import { penaltyFor, personKey, statusOf, type EntryStatus, type PenaltyRow } fr
 import { cancelUrl } from '../../lib/clubToken';
 import { clubEnv, currentLimits, loadClub } from '../../lib/clubServer';
 import { confirmationMail } from '../../lib/clubMail';
+import { MONTHLY_CONTEST_QUERY, resolveMonthlyContest, type MonthlyContestDoc } from '../../lib/monthlyContestSchedule';
 
 export const prerender = false;
 
@@ -26,9 +27,7 @@ export const POST: APIRoute = async ({ request }) => {
 
   // A szerver ellenőrzi, hogy a jelentkezés tényleg nyitva van-e, és innen veszi a
   // hónap-címkét is (a kliens nem hamisíthatja).
-  const mc = await sanityClient.fetch(
-    `*[_type == "siteSettings"][0].monthlyContest{ enabled, monthLabel, opensAt, closesAt, startsAt, contestantLimit, openMicLimit }`,
-  );
+  const mc = resolveMonthlyContest(await sanityClient.fetch<MonthlyContestDoc | null>(MONTHLY_CONTEST_QUERY)).current;
   if (!mc || mc.enabled !== true) {
     return json({ ok: false, error: 'A jelentkezés jelenleg nem elérhető.' }, 400);
   }

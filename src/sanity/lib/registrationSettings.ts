@@ -1,32 +1,68 @@
 import type { SanityClient } from '@sanity/client';
-export type MonthlyContestSettings = {
-  enabled?: boolean;
-  monthLabel?: string;
-  buttonLabel?: string;
-  intro?: string;
-  opensAt?: string;
-  closesAt?: string;
-  startsAt?: string;
-  contestantLimit?: number;
-  openMicLimit?: number;
-};
+import { contestInUse, type MonthlyContest } from '../../lib/monthlyContestSchedule';
+export type MonthlyContestSettings = MonthlyContest;
 
 export function monthlyContestInUse(monthly?: MonthlyContestSettings | null) {
-  return !!monthly?.enabled && (!monthly.closesAt || Date.parse(monthly.closesAt) > Date.now());
+  return contestInUse(monthly);
+}
+
+const clubName = (m: MonthlyContestSettings) => m.monthLabel?.trim() || 'a következő klub';
+const newKey = () => Math.random().toString(36).slice(2, 12);
+const byOpening = (a: MonthlyContestSettings, b: MonthlyContestSettings) => Date.parse(a.opensAt!) - Date.parse(b.opensAt!);
+
+function checkLimits(m: MonthlyContestSettings, owner = '') {
+  for (const [label, value] of [['versenyzői helyek', m.contestantLimit], ['open mic helyek', m.openMicLimit]] as const) {
+    if (value != null && !(Number.isInteger(value) && value > 0)) throw new Error(`${owner}A ${label} száma pozitív egész legyen.`);
+  }
+}
+
+/** Az ütemezett klubok: mindegyiknek kell név, nyitás és zárás, és az időszakok nem fedhetik egymást. */
+export function checkSchedule(current: MonthlyContestSettings | null | undefined, upcoming: MonthlyContestSettings[]) {
+  const seen = new Set([current?.monthLabel?.trim()].filter(Boolean));
+  for (const m of upcoming) {
+    const owner = `${clubName(m)}: `;
+    if (!m.monthLabel?.trim()) throw new Error('Minden ütemezett klubnak adj megnevezést.');
+    if (seen.has(m.monthLabel.trim())) throw new Error(`${owner}ez a megnevezés már szerepel. Minden klubnak külön neve legyen.`);
+    seen.add(m.monthLabel.trim());
+    if (!m.opensAt || !m.closesAt) throw new Error(`${owner}az ütemezett klubhoz add meg a jelentkezés nyitását és zárását is.`);
+    if (m.opensAt >= m.closesAt) throw new Error(`${owner}a zárásnak a nyitás után kell lennie.`);
+    checkLimits(m, owner);
+  }
+  const sorted = [...upcoming].sort(byOpening);
+  if (sorted.length && current?.enabled && !current.closesAt) {
+    throw new Error('Ütemezett klubok mellett az aktuális klubnak is adj zárási időt, különben a következő nem indul el.');
+  }
+  let previous = current?.closesAt ? current : undefined;
+  for (const m of sorted) {
+    if (previous?.closesAt && Date.parse(m.opensAt!) < Date.parse(previous.closesAt)) {
+      throw new Error(`${clubName(m)}: a jelentkezés nem nyílhat meg a(z) ${clubName(previous)} zárása előtt.`);
+    }
+    previous = m;
+  }
+  return sorted;
 }
 
 export async function saveRegistrationSettings(client: SanityClient, data: any, activateNext = false) {
-  const next: MonthlyContestSettings | null | undefined = data.nextMonthlyContest;
-  if (activateNext && !next?.monthLabel?.trim()) throw new Error('A váltáshoz add meg a következő klub megnevezését.');
-  if (next?.opensAt && next.closesAt && next.opensAt >= next.closesAt) throw new Error('A következő havi klub zárásának a nyitás után kell lennie.');
-  if (activateNext && next?.closesAt && Date.parse(next.closesAt) <= Date.now()) throw new Error('A következő klub zárási ideje már elmúlt.');
-  const monthly = activateNext ? { ...next, enabled: true } : data.monthlyContest || {};
+  let upcoming: MonthlyContestSettings[] = (data.upcomingMonthlyContests || []).map(({ enabled: _enabled, ...m }: MonthlyContestSettings) => m);
+  let monthly: MonthlyContestSettings = data.monthlyContest || {};
+  if (activateNext) {
+    const [next, ...rest] = [...upcoming].sort((a, b) => (a.opensAt || '').localeCompare(b.opensAt || ''));
+    if (!next?.monthLabel?.trim()) throw new Error('A váltáshoz add meg a következő klub megnevezését.');
+    if (next.opensAt && next.closesAt && next.opensAt >= next.closesAt) throw new Error('A következő havi klub zárásának a nyitás után kell lennie.');
+    if (next.closesAt && Date.parse(next.closesAt) <= Date.now()) throw new Error('A következő klub zárási ideje már elmúlt.');
+    const { _key, ...promoted } = next;
+    monthly = { ...promoted, enabled: true };
+    upcoming = rest;
+  }
   if (monthly.enabled && !monthly.monthLabel?.trim()) throw new Error('A havi klub megnevezése kötelező, ha be van kapcsolva.');
   if (data.championshipCtaFrom && data.championshipCtaTo && data.championshipCtaFrom >= data.championshipCtaTo) throw new Error('A bajnoki zárásnak a nyitás után kell lennie.');
   if (monthly.opensAt && monthly.closesAt && monthly.opensAt >= monthly.closesAt) throw new Error('A havi klub zárásának a nyitás után kell lennie.');
-  for (const [label, value] of [['versenyzői helyek', monthly.contestantLimit], ['open mic helyek', monthly.openMicLimit]] as const) {
-    if (value != null && !(Number.isInteger(value) && value > 0)) throw new Error(`A ${label} száma pozitív egész legyen.`);
-  }
+  checkLimits(monthly);
+  const schedule = checkSchedule(monthly, upcoming).map((m) => ({
+    ...Object.fromEntries(Object.entries(m).filter(([, value]) => value != null && value !== '')),
+    _type: 'scheduledMonthlyContest',
+    _key: m._key || newKey(),
+  }));
   // A createIfNotExists meglévő dokumentumon is új revíziót ad, ezért csak hiányzó beállításnál
   // fut; különben a revízióellenőrzés minden mentést „Más is módosította” hibával utasítana el.
   let [published,draft] = await client.getDocuments(['siteSettings','drafts.siteSettings']);
@@ -46,12 +82,9 @@ export async function saveRegistrationSettings(client: SanityClient, data: any, 
     'monthlyContest.enabled':!!monthly.enabled,'monthlyContest.monthLabel':monthly.monthLabel || '',
     'monthlyContest.buttonLabel':monthly.buttonLabel || 'Jelentkezem a havi versenyre',
   };
-  const unset:string[]=[];
-  if (activateNext) unset.push('nextMonthlyContest');
-  else if (next) set.nextMonthlyContest = {
-    _type: 'object',
-    ...Object.fromEntries(Object.entries(next).filter(([field, value]) => field !== 'enabled' && value != null)),
-  };
+  // A régi, egyelemes „következő klub” mező tartalma ilyenkor már az ütemezett sorban van.
+  const unset:string[]=['nextMonthlyContest'];
+  if (schedule.length) set.upcomingMonthlyContests = schedule; else unset.push('upcomingMonthlyContests');
   for (const [path,value] of Object.entries({championshipCtaUrl:data.championshipCtaUrl,championshipCtaIntro:data.championshipCtaIntro,championshipCtaFrom:data.championshipCtaFrom,championshipCtaTo:data.championshipCtaTo,'monthlyContest.intro':monthly.intro,'monthlyContest.opensAt':monthly.opensAt,'monthlyContest.closesAt':monthly.closesAt,'monthlyContest.startsAt':monthly.startsAt,'monthlyContest.contestantLimit':monthly.contestantLimit,'monthlyContest.openMicLimit':monthly.openMicLimit})) {
     if (value) set[path]=value; else unset.push(path);
   }

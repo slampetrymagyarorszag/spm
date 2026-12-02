@@ -5,12 +5,12 @@ import {
   ATTENDANCE_LABELS, SECTION_LABELS, SECTION_ORDER, attendanceSummary, buildAttendees, closeTargets, clubChoices, matchesSearch,
   type Attendance, type Attendee, type CheckInRow, type Section,
 } from '../../lib/checkIn';
+import { MONTHLY_CONTEST_QUERY, resolveMonthlyContest, type MonthlyContestDoc } from '../../lib/monthlyContestSchedule';
 import { DEFAULT_CONTEST_LIMIT, DEFAULT_OPEN_MIC_LIMIT, cancelDeadline, isLateCancel, type Limits } from '../../lib/clubRoster';
 
 const QUERY = `*[_type == "formSubmission" && kind == "havi-klub" && !(_id in path("drafts.**"))]{
   _id,kind,name,email,entryType,contextLabel,submittedAt,attendance,attendanceAt,initialStatus,promotedAt,cancelledAt,
   cancelChannel,lateCancel,penaltyReason,penaltyClub,penaltyWaivedAt,clubStartsAt,contestantLimit,openMicLimit}`;
-const SETTINGS = '*[_type == "siteSettings"][0].monthlyContest{monthLabel,startsAt,contestantLimit,openMicLimit}';
 const MAILS = '*[_type == "contestMail" && handled != true] | order(receivedAt desc)[0...50]{_id,receivedAt,fromEmail,fromName,intent,club,threadUrl}';
 const CLUB_KEY = 'spm.checkin.club';
 
@@ -45,7 +45,7 @@ export function CheckInTool() {
     try {
       const [data, s, m] = await Promise.all([
         client.fetch<CheckInRow[]>(QUERY, {}, { perspective: 'published' }),
-        client.fetch<Settings | null>(SETTINGS),
+        client.fetch<MonthlyContestDoc | null>(MONTHLY_CONTEST_QUERY).then((doc) => resolveMonthlyContest(doc).current),
         client.fetch<ContestMail[]>(MAILS),
       ]);
       setRows(data || []);

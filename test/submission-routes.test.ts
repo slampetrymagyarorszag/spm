@@ -59,19 +59,19 @@ describe('public submission routes with mocked persistence',()=>{
 describe('durable registration logging',()=>{
  const input={name:'Teszt',email:'test@example.hu',entryType:'verseny'};
  it('does not accept monthly registration if CMS logging fails',async()=>{
-  mocks.fetch.mockResolvedValue({enabled:true,monthLabel:'Teszt klub'});mocks.create.mockRejectedValue(new Error('offline'));
+  mocks.fetch.mockResolvedValue({monthlyContest:{enabled:true,monthLabel:'Teszt klub'}});mocks.create.mockRejectedValue(new Error('offline'));
   expect((await call(monthly,input)).status).toBe(503);expect(mocks.mail).not.toHaveBeenCalled();
  });
  it('returns success for a stored entrant even when notification fails, preventing a duplicate retry',async()=>{
-  mocks.fetch.mockResolvedValue({enabled:true,monthLabel:'Teszt klub'});mocks.mail.mockRejectedValue(new Error('mail offline'));
+  mocks.fetch.mockResolvedValue({monthlyContest:{enabled:true,monthLabel:'Teszt klub'}});mocks.mail.mockRejectedValue(new Error('mail offline'));
   expect((await call(monthly,input)).status).toBe(200);expect(mocks.create).toHaveBeenCalledOnce();
  });
  it('rejects a closed monthly registration without storing it',async()=>{
-  mocks.fetch.mockResolvedValue({enabled:true,closesAt:'2020-01-01'});
+  mocks.fetch.mockResolvedValue({monthlyContest:{enabled:true,closesAt:'2020-01-01'}});
   expect((await call(monthly,input)).status).toBe(400);expect(mocks.create).not.toHaveBeenCalled();
  });
  it('rejects a form left open from the previous monthly club',async()=>{
-  mocks.fetch.mockResolvedValue({enabled:true,monthLabel:'2027. januári klub'});
+  mocks.fetch.mockResolvedValue({monthlyContest:{enabled:true,monthLabel:'2027. januári klub'}});
   expect((await call(monthly,{...input,expectedMonth:'2026. decemberi klub'})).status).toBe(409);
   expect(mocks.create).not.toHaveBeenCalled();
  });
