@@ -2,7 +2,7 @@
  * Slam Poetry havi klub – contest@ levelek átadása a weboldalnak.
  *
  * A slampoetrybudapest@gmail.com fiók Google Apps Script projektjében fut (script.google.com).
- * 10 percenként átnézi a „Jelentkezések” címkéjű (a contest@ címről továbbított) leveleket,
+ * Naponta kétszer (8 és 16 óra körül) átnézi a „Jelentkezések” címkéjű (a contest@ címről továbbított) leveleket,
  * és az újakat elküldi a https://slampoetry.hu/api/contest-mail végpontnak. A weboldal
  * dönti el, mi lemondás: az egyértelműeket rögzíti, a többit a beléptető
  * „Ellenőrizendő levelek” listájára teszi.
@@ -73,10 +73,16 @@ function syncContestMail() {
   Logger.log(messages.length + ' levél átadva.');
 }
 
-/** Egyszer kell lefuttatni: beállítja a 10 percenkénti automatikus futást. */
+// Budapesti idő szerint ekkor fut (a Google az adott órán belül indítja). A 16 órás futás még a
+// 19 órás klubkezdés előtt beengedi a várólistást, ha valaki a klub napján mond le.
+var RUN_HOURS = [8, 16];
+
+/** Egyszer kell lefuttatni: törli a korábbi időzítőket, és beállítja a napi kétszeri futást. */
 function installTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'syncContestMail') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('syncContestMail').timeBased().everyMinutes(10).create();
+  RUN_HOURS.forEach(function (hour) {
+    ScriptApp.newTrigger('syncContestMail').timeBased().atHour(hour).everyDays(1).inTimezone('Europe/Budapest').create();
+  });
 }

@@ -60,7 +60,11 @@ export const POST: APIRoute = async ({ request }) => {
       if (await writeClient.fetch<string | null>('*[_id == $id][0]._id', { id: docId })) { results.push({ id: messageId, action: 'duplicate' }); continue; }
 
       const fromName = str(m.from, 300).replace(/<[^>]*>/g, '').replace(/["']/g, '').trim().slice(0, 120);
-      const receivedAt = !Number.isNaN(Date.parse(str(m.date, 60))) ? new Date(str(m.date, 60)).toISOString() : new Date().toISOString();
+      // A levelek naponta csak néhányszor érkeznek át: a lemondás a levél idejével számít,
+      // így a határidő előtt írt, de később feldolgozott levél nem minősül későinek.
+      const sentTime = Date.parse(str(m.date, 60));
+      const sentAt = new Date(Number.isNaN(sentTime) ? Date.now() : Math.min(sentTime, Date.now()));
+      const receivedAt = sentAt.toISOString();
       const matches = clubs.flatMap((ctx) => [...ctx.roster.contestants, ...ctx.roster.waitlist, ...ctx.roster.openMic]
         .filter((p) => p.email.toLowerCase() === fromEmail).map((person) => ({ ctx, person })));
 
@@ -75,7 +79,7 @@ export const POST: APIRoute = async ({ request }) => {
       if (intent.kind === 'cancel' && intent.confident && matches.length === 1 && canAuto(matches[0].ctx)
         && !matches[0].ctx.rows.some((r) => isPerson(r, matches[0].person.key) && (r.attendance === 'arrived' || r.attendance === 'noShow'))) {
         const { ctx, person } = matches[0];
-        await cancelPerson(writeClient, ctx, person.key, 'email', 'lemondás emailben (automatikus)');
+        await cancelPerson(writeClient, ctx, person.key, 'email', 'lemondás emailben (automatikus)', sentAt);
         action = 'auto-cancelled';
         try {
           const mail = cancelReceiptMail({ name: person.name, club: ctx.club, viaEmail: true });

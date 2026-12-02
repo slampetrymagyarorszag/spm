@@ -163,6 +163,25 @@ describe('contest@ mail ingest', () => {
   });
 });
 
+describe('contest@ mail processed after the cancellation deadline', () => {
+  it('judges lateness by when the mail was sent, not when it was processed', async () => {
+    const startsAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    state.settings = { ...state.settings, startsAt };
+    state.rows.push(sub(1), sub(2));
+    const early = new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString();
+    const res = await contestMail({
+      request: new Request('http://localhost/api/contest-mail', { method: 'POST', headers: { Authorization: 'Bearer mail-secret' }, body: JSON.stringify({ messages: [
+        { id: 'm10', from: 'p1@example.hu', subject: 'Lemondás', body: 'Sajnos nem tudok eljönni.', date: early },
+        { id: 'm11', from: 'p2@example.hu', subject: 'Lemondás', body: 'Sajnos nem tudok eljönni.' },
+      ] }) }),
+    } as any);
+    expect((await res.json()).results.map((r: any) => r.action)).toEqual(['auto-cancelled', 'auto-cancelled']);
+    expect(state.rows[0]).toMatchObject({ attendance: 'cancelled', lateCancel: false, cancelledAt: early });
+    expect(state.rows[1]).toMatchObject({ attendance: 'cancelled', lateCancel: true });
+    state.settings = { ...state.settings, startsAt: '2099-12-02T18:00:00Z' };
+  });
+});
+
 describe('contest@ mail after the club night', () => {
   it('does not turn a no-show into a cancellation', async () => {
     state.settings = { ...state.settings, startsAt: '2020-01-01T18:00:00Z' };

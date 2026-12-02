@@ -4,7 +4,7 @@ A havi klub lemondásai három úton jutnak a rendszerbe:
 
 1. **Lemondó link** a visszaigazoló levélben (elsődleges): `/api/club-cancel`.
 2. **Email a contest@ címre**: a cPanel továbbítja a `slampoetrybudapest@gmail.com` fiókba, ott a
-   „Jelentkezések” címkét kapja. A `Code.gs` Apps Script 10 percenként átadja a weboldalnak
+   „Jelentkezések” címkét kapja. A `Code.gs` Apps Script naponta kétszer (8 és 16 óra körül) átadja a weboldalnak
    (`/api/contest-mail`).
    - Egyértelmű lemondás, amelynek feladója pontosan egy élő jelentkezéssel szerepel: a rendszer automatikusan rögzíti, és visszaigazoló levelet küld.
    - Minden más: a beléptető „Ellenőrizendő levelek” listájára kerül.
@@ -25,7 +25,8 @@ Lemondás után a várólista automatikusan frissül: a következő ember beker�
 A beállítás kész:
 - **cPanel:** a contest@ továbbít a slampoetrybudapest@gmail.com címre is.
 - **Gmail:** a szűrő a „Jelentkezések” címke alá teszi a leveleket, kiveszi őket a beérkezett levelek közül, és soha nem küldi spambe.
-- **Apps Script:** az „SPM contest-levelek → beléptető” projekt a slampoetrybudapest fiókban fut, 10 percenkénti időzítővel.
+- **Apps Script:** az „SPM contest-levelek → beléptető” projekt a slampoetrybudapest fiókban fut. 2026-12-02-ig 10 percenként futott; ezután naponta kétszer kell futnia, 8 és 16 óra körül (a Sanity-forgalom miatt). Ehhez a frissített `Code.gs` fájlt kell bemásolni, majd egyszer lefuttatni az `installTrigger` függvényt.
+- A lemondás késői voltát a levél küldési ideje dönti el, nem a feldolgozásé.
 - **Vercel:** a `CONTEST_MAIL_SECRET` be van állítva.
 
 ## Beállítás (egyszer)
@@ -43,7 +44,7 @@ A beállítás kész:
 4. **Apps Script** (script.google.com, a `slampoetrybudapest@gmail.com` fiókkal):
    - Hozz létre egy új projektet, és másold be a `Code.gs` tartalmát.
    - Futtasd egyszer a `syncContestMail` függvényt, és engedélyezd a Gmail- és a hálózati hozzáférést.
-   - Futtasd egyszer az `installTrigger` függvényt is: ez beállítja a 10 percenkénti automatikus futást.
+   - Futtasd egyszer az `installTrigger` függvényt is: ez beállítja a napi kétszeri (8 és 16 óra körüli) automatikus futást.
 5. **Lemondó link kulcsa** (ajánlott): a Vercelben állíts be egy `CLUB_CANCEL_SECRET` értéket. Ha nincs megadva, a rendszer a `PRESS_UNSUB_SECRET` értékét használja.
 
 ## Adatvédelem
