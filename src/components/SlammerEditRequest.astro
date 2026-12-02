@@ -4,8 +4,8 @@
 // és a Studióban várja az elbírálást.
 import { t } from '../i18n/ui';
 import { getLangFromUrl, type Lang } from '../i18n';
-interface Props { slammerName: string; slammerSlug: string }
-const { slammerName, slammerSlug } = Astro.props;
+interface Props { slammerName: string; slammerSlug: string; social?: { facebook?: string; instagram?: string } }
+const { slammerName, slammerSlug, social } = Astro.props;
 const lang: Lang = getLangFromUrl(Astro.url);
 ---
 <section class="mx-auto max-w-6xl px-4 pb-16">
@@ -20,6 +20,7 @@ const lang: Lang = getLangFromUrl(Astro.url);
 
     <div id={`se-panel-${slammerSlug}`} class="se-panel mt-5 hidden">
       <form class="js-se-form grid gap-4" aria-label={t(lang, 'slammers.editFormAriaLabel')}>
+        <p class="text-sm text-muted">{t(lang, 'slammers.editOneRequestHint')}</p>
         <input type="hidden" name="slammerSlug" value={slammerSlug} />
         <input type="hidden" name="slammerName" value={slammerName} />
 
@@ -36,10 +37,21 @@ const lang: Lang = getLangFromUrl(Astro.url);
           <label class="mb-1 block text-sm text-muted" for="se-bio">{t(lang, 'slammers.editBioLabel')}</label>
           <textarea id="se-bio" name="bioChange" rows="4" class="w-full rounded-lg border border-ink/15 px-4 py-3 outline-none focus:border-accent" placeholder={t(lang, 'slammers.editBioPlaceholder')}></textarea>
         </div>
-        <div>
-          <label class="mb-1 block text-sm text-muted" for="se-links">{t(lang, 'slammers.editLinksLabel')}</label>
-          <textarea id="se-links" name="linksChange" rows="2" class="w-full rounded-lg border border-ink/15 px-4 py-3 outline-none focus:border-accent" placeholder={t(lang, 'slammers.editLinksPlaceholder')}></textarea>
-        </div>
+        <fieldset class="grid gap-3">
+          <legend class="mb-1 text-sm text-muted">{t(lang, 'slammers.editLinksLabel')} <span class="text-ink/40">({t(lang, 'form.optional')})</span></legend>
+          {[
+            { name: 'facebookLink', id: `se-fb-${slammerSlug}`, label: 'Facebook', placeholder: 'https://facebook.com/…', current: social?.facebook },
+            { name: 'instagramLink', id: `se-ig-${slammerSlug}`, label: 'Instagram', placeholder: 'https://instagram.com/… · @…', current: social?.instagram },
+          ].map((f) => (
+            <div>
+              <label class="mb-1 block text-sm font-semibold" for={f.id}>{f.label}</label>
+              <input id={f.id} type="text" inputmode="url" autocomplete="url" name={f.name} placeholder={f.placeholder} class="w-full rounded-lg border border-ink/15 px-4 py-3 outline-none focus:border-accent" />
+              <p class="mt-1 break-all text-xs text-muted">
+                {f.current ? <>{t(lang, 'slammers.editCurrentLink')} <a href={f.current} target="_blank" rel="noopener" class="underline">{f.current}</a></> : t(lang, 'slammers.editNoCurrentLink')}
+              </p>
+            </div>
+          ))}
+        </fieldset>
         <div>
           <label class="mb-1 block text-sm text-muted">{t(lang, 'slammers.editVideosLabel')} <span class="text-ink/40">({t(lang, 'form.optional')})</span></label>
           <div class="grid gap-2" data-repeat>
@@ -48,7 +60,7 @@ const lang: Lang = getLangFromUrl(Astro.url);
               <button type="button" class="js-repeat-remove hidden shrink-0 rounded-lg border border-ink/15 px-3 text-lg text-muted transition hover:border-accent hover:text-accent" aria-label={t(lang, 'form.removeField')}>×</button>
             </div>
           </div>
-          <button type="button" class="js-repeat-add mt-2 text-sm font-semibold text-accent hover:underline" data-max="8">{t(lang, 'form.addAnotherVideo')}</button>
+          <button type="button" class="js-repeat-add mt-2 inline-flex items-center gap-1 rounded-lg border border-accent/60 px-3 py-2 text-sm font-semibold text-accent transition hover:bg-accent/10" data-max="8">{t(lang, 'form.addAnotherVideo')}</button>
         </div>
         <div>
           <label class="mb-1 block text-sm text-muted" for="se-photo">{t(lang, 'slammers.editPhotoLabel')} <span class="text-ink/40">({t(lang, 'form.optionalMax8mb')})</span></label>

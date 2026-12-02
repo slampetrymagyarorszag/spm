@@ -51,7 +51,7 @@ async function handle(request: Request): Promise<Response> {
       );
       await tx.commit({ visibility: 'async' });
     }
-    return page('Leiratkoztál', 'Rendben — többé nem küldünk sajtóközleményt erre a címre. Ha meggondolod magad, írj a media@slampoetry.hu címre.', 200);
+    return page('Leiratkoztál', 'Rendben — többé nem küldünk körlevelet vagy sajtóközleményt erre a címre. Ha meggondolod magad, írj a media@slampoetry.hu címre.', 200);
   } catch {
     return page('Átmeneti hiba', 'A leiratkozást most nem tudtuk rögzíteni. Kérlek próbáld újra később, vagy írj a media@slampoetry.hu címre.', 500);
   }

@@ -1,9 +1,11 @@
 import type { APIRoute } from 'astro';
 import { sanityClient } from 'sanity:client';
-import { sendMail } from '../../lib/mailer';
+import { createHash } from 'node:crypto';
+import { sendMail, sendMailBatch } from '../../lib/mailer';
 import { sanitizeHeader } from '../../lib/escape';
 import {
   buildRecipients,
+  chunk,
   renderPressEmailHtml,
   unsubscribeToken,
   type PressContact,
@@ -71,7 +73,7 @@ export const POST: APIRoute = async ({ request }) => {
       '*[_type == "pressContact"]{_id, name, email, outlet, tags, subscribed}',
     )) as PressContact[];
   } catch {
-    return json({ ok: false, error: 'A sajtólistát nem sikerült beolvasni.' }, 500);
+    return json({ ok: false, error: 'A címlistát nem sikerült beolvasni.' }, 500);
   }
 
   const recipients = buildRecipients(contacts, tag);
@@ -85,27 +87,36 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
+  // Kötegelt küldés: 100 címenként egy hívás, így több száz iskolai cím is belefér a
+  // függvény időkorlátjába. A kulcs ugyanarra a levélre és kötegre mindig ugyanaz, ezért
+  // egy megszakadt kiküldés megismétlésekor a már elment köteg nem megy ki újra.
   const failed: { email: string; error: string }[] = [];
   let sent = 0;
-  for (const r of recipients) {
-    const email = r.email!;
-    const token = unsubscribeToken(email, unsubSecret);
-    const unsubscribeUrl = `${siteUrl}/api/press-unsubscribe?e=${encodeURIComponent(email)}&t=${token}`;
-    try {
-      await sendMail({
+  const campaignKey = createHash('sha256').update(JSON.stringify([subject, body, tag || ''])).digest('hex').slice(0, 24);
+  for (const group of chunk(recipients, 100)) {
+    const mails = group.map((r) => {
+      const email = r.email!;
+      const token = unsubscribeToken(email, unsubSecret);
+      const unsubscribeUrl = `${siteUrl}/api/press-unsubscribe?e=${encodeURIComponent(email)}&t=${token}`;
+      return {
         from,
         to: sanitizeHeader(email),
         replyTo: sanitizeHeader(replyTo),
         subject: sanitizeHeader(subject),
         html: renderPressEmailHtml({ subject, body, unsubscribeUrl, siteUrl }),
         headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-      });
-      sent++;
+      };
+    });
+    const groupKey = createHash('sha256').update(group.map((r) => r.email).join(',')).digest('hex').slice(0, 24);
+    try {
+      await sendMailBatch(mails, `press-${campaignKey}-${groupKey}`);
+      sent += group.length;
     } catch (e: any) {
-      failed.push({ email, error: e?.message || 'ismeretlen hiba' });
+      const error = e?.message || 'ismeretlen hiba';
+      for (const r of group) failed.push({ email: r.email!, error });
     }
-    // Kímélet a szolgáltató percenkénti korlátjának.
-    await new Promise((res) => setTimeout(res, 120));
+    // Kímélet a szolgáltató másodpercenkénti korlátjának.
+    await new Promise((res) => setTimeout(res, 600));
   }
 
   return json({ ok: true, sent, failed, total: recipients.length }, 200);

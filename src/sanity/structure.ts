@@ -2,7 +2,9 @@ import type { StructureResolver } from 'sanity/structure';
 import { SubmissionsExportTool } from './tools/SubmissionsExportTool';
 import { FacebookImportTool } from './tools/FacebookImportTool';
 import { PressReleaseTool } from './tools/PressReleaseTool';
+import { ContactImportTool } from './tools/ContactImportTool';
 import { RegistrationSettingsTool } from './tools/RegistrationSettingsTool';
+import { CheckInTool } from './tools/CheckInTool';
 
 export const structure: StructureResolver = S => {
   const filtered = (id: string, title: string, type: string, condition = '', field = 'submittedAt', direction: 'asc' | 'desc' = 'desc') => S.listItem().id(id).title(title).child(
@@ -48,6 +50,7 @@ export const structure: StructureResolver = S => {
     group('registrations', 'Versenyjelentkezések', [
       tool('settings', 'Jelentkezés megnyitása és lezárása', RegistrationSettingsTool),
       tool('export', 'Jelentkezők és Excel / CSV export', SubmissionsExportTool),
+      tool('checkin', 'Beléptetés a havi klubon (ki érkezett meg)', CheckInTool),
       filtered('all', 'Összes beküldés (napló)', 'formSubmission'),
       filtered('monthly', 'Havi klub beküldései', 'formSubmission', 'kind == "havi-klub"'),
       filtered('championship', 'Bajnokság beküldései', 'formSubmission', 'kind == "bajnoksag"'),
@@ -58,10 +61,11 @@ export const structure: StructureResolver = S => {
       S.listItem().id('education').title('Oktatás').child(S.document().schemaType('educationPage').documentId('educationPage')),
       S.listItem().id('settings').title('Főoldal, kapcsolatok és médiatár beállításai').child(S.document().schemaType('siteSettings').documentId('siteSettings')),
     ]),
-    group('press', 'Sajtó', [
-      filtered('subscribed', 'Feliratkozott sajtókapcsolatok', 'pressContact', 'coalesce(subscribed, true) == true', 'name', 'asc'),
-      S.documentTypeListItem('pressContact').title('Összes sajtókapcsolat'),
-      tool('send', 'Sajtóközlemény összeállítása és küldése', PressReleaseTool),
+    group('press', 'Sajtó és körlevelek (iskolák)', [
+      tool('send', 'Körlevél / sajtóközlemény küldése', PressReleaseTool),
+      tool('import', 'Címlista importálása (CSV, Excel)', ContactImportTool),
+      filtered('subscribed', 'Feliratkozott címzettek', 'pressContact', 'coalesce(subscribed, true) == true', 'name', 'asc'),
+      S.documentTypeListItem('pressContact').title('Összes címzett'),
     ]),
   ]);
 };

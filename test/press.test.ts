@@ -115,3 +115,14 @@ describe('levéltörzs', () => {
     expect(html).toContain('&lt;script&gt;');
   });
 });
+
+describe('linkek a levélben', () => {
+  it('a szövegbe írt linkből kattintható link lesz, írásjel nélkül', () => {
+    const html = renderPressEmailHtml({ subject: 'Tárgy', body: 'A PDF: https://slampoetry.hu/oktatas.pdf?a=1&b=2. Köszönjük!', unsubscribeUrl: 'https://x.hu/u' });
+    expect(html).toContain('<a href="https://slampoetry.hu/oktatas.pdf?a=1&amp;b=2" style="color:#b13bd6">https://slampoetry.hu/oktatas.pdf?a=1&amp;b=2</a>. Köszönjük!');
+  });
+  it('a linkből nem lehet attribútumot kitörni', () => {
+    const html = renderPressEmailHtml({ subject: 'T', body: 'https://x.hu/"onmouseover=alert(1) szöveg', unsubscribeUrl: 'https://x.hu/u' });
+    expect(html).toContain('<a href="https://x.hu/" style="color:#b13bd6">https://x.hu/</a>"onmouseover');
+  });
+});

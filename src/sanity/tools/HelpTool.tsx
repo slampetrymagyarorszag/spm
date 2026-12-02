@@ -101,13 +101,24 @@ const topics = [
     tip: 'Az oktatási érdeklődőknek emailben küldött PDF külön fájl a weboldal csomagjában. A médiatárba feltöltött PDF nem cseréli le automatikusan az emailcsatolmányt.',
   },
   {
-    title: 'Sajtólista és sajtóközlemény', where: 'Tartalom → Sajtó',
+    title: 'Körlevél, sajtóközlemény és címlista (iskolák, sajtó)', where: 'Tartalom → Sajtó és körlevelek (iskolák)',
     steps: [
-      'A Sajtólista alatt kezeld a sajtókapcsolat nevét, emailcímét, médiumát és címkéit.',
-      'A Sajtóközlemény küldése eszközben válaszd ki a címzettcsoportot, írd be a tárgyat és a levélszöveget. A tényleges címzettlistát küldés előtt ellenőrizd.',
-      'Először saját címre küldött tesztlevéllel ellenőrizd a szöveget és a linkeket, majd a külön megerősítéssel indítható a kiküldés.',
+      'Sok címet a Címlista importálása eszközzel vihetsz fel: tölts fel egy CSV-fájlt, vagy másold be a táblázatot Excelből vagy Google Táblázatból. Az email oszlopot az eszköz magától megtalálja, a többit (név, intézmény, címkék) kiválaszthatod.',
+      'Adj közös címkét a listának, például „iskola” vagy „sajto”, és írd be, honnan vannak a címek. Az Ellenőrzés gomb megmutatja, mi új, mi van már a listán, és mi hibás. A már szereplő címek nem duplázódnak, a leiratkozottak nem kerülnek vissza.',
+      'A Körlevél / sajtóközlemény küldése eszközben válaszd ki a címkét (pl. csak „iskola”), írd be a tárgyat és a szöveget. A szövegbe írt linkek (pl. az oktatási PDF linkje) kattinthatók lesznek.',
+      'Először saját címre küldött tesztlevéllel ellenőrizd a szöveget és a linkeket, majd a külön megerősítéssel indítható a kiküldés. Mindenki külön levelet kap, leiratkozó linkkel.',
     ],
-    tip: 'A sajtóközlemény küldése emailt küld a címzetteknek; nem hoz létre automatikusan hírt a weboldalon. A hírt külön a Hírek menüben vidd fel.',
+    tip: 'A kiküldés nem vonható vissza, és nem hoz létre hírt a weboldalon. Egy megszakadt kiküldés 24 órán belüli megismétlésekor a már elküldött csomag nem megy ki újra.',
+  },
+  {
+    title: 'Beléptetés a havi klubon', where: 'Bal felső menü → Beléptetés (telefonról is)',
+    steps: [
+      'Az estén nyisd meg telefonon a slampoetry.hu/admin oldalt, lépj be, és a felső menüben válaszd a Beléptetés pontot.',
+      'Felül válaszd ki a havi klubot; alapból az éppen nyitott vagy a legutóbbi jelenik meg. A kereső név vagy email részletére szűr.',
+      'Amikor valaki megérkezik, koppints a Megérkezett gombra. Ha valaki előre lemondta, jelöld Lemondtának. Egy újabb koppintással visszavonhatod.',
+      'Az est végén az Est lezárása gombbal azok, akik nem érkeztek meg és nem mondták le, „nem jött el” jelölést kapnak.',
+    ],
+    tip: 'Akinek korábbi klubról lemondás nélküli távolmaradása van, figyelmeztetést kap a neve mellett. A részvétel a Jelentkezők exportjában is megjelenik. Két telefonról is lehet egyszerre beléptetni.',
   },
   {
     title: 'Nem látszik a változtatás? Gyors hibakeresés', where: 'A szerkesztett bejegyzés és a nyilvános oldal',

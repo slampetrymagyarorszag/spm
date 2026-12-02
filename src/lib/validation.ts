@@ -184,6 +184,8 @@ export type SlammerEditInput = {
   slammerSlug?: string;
   bioChange?: string;
   linksChange?: string;
+  facebookLink?: string;
+  instagramLink?: string;
   removeRequest?: unknown;
   email?: string;
   website?: string; // honeypot
@@ -203,10 +205,37 @@ export function validateSlammerEdit(input: SlammerEditInput): ValidationResult {
     !!input.hasVideos ||
     isConsented(input.activeRequest) ||
     (input.bioChange && input.bioChange.trim().length >= 3) ||
-    (input.linksChange && input.linksChange.trim().length >= 3);
+    (input.linksChange && input.linksChange.trim().length >= 3) ||
+    !!input.facebookLink?.trim() ||
+    !!input.instagramLink?.trim();
   if (!hasContent) return { ok: false, error: 'Írd le, mit módosítanál, tölts fel képet, vagy jelöld a kérést.' };
   if (input.email && !EMAIL_RE.test(input.email)) return { ok: false, error: 'Az email cím nem érvényes.' };
   return { ok: true };
+}
+
+/**
+ * Közösségi profil linkje a profiljavító űrlapról. Elfogadjuk a séma nélküli címet
+ * („instagram.com/nev”) és Instagramnál a @felhasználónevet is; a profilra csak
+ * https://facebook.com vagy https://instagram.com alatti cím kerülhet.
+ */
+export function normalizeSocialLink(value: unknown, platform: 'facebook' | 'instagram'): { ok: true; url: string } | { ok: false; error: string } {
+  let raw = String(value ?? '').trim();
+  if (!raw) return { ok: true, url: '' };
+  const label = platform === 'facebook' ? 'Facebook' : 'Instagram';
+  const art = platform === 'facebook' ? 'a' : 'az';
+  if (platform === 'instagram' && /^@?[A-Za-z0-9._]{1,30}$/.test(raw) && !raw.includes('.com')) raw = `https://instagram.com/${raw.replace(/^@/, '')}`;
+  if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
+  let url: URL;
+  try { url = new URL(raw); } catch { return { ok: false, error: `${art === 'a' ? 'A' : 'Az'} ${label}-link nem érvényes.` }; }
+  const host = url.hostname.toLowerCase();
+  const hosts = platform === 'facebook' ? ['facebook.com', 'fb.com'] : ['instagram.com'];
+  if (!hosts.some((h) => host === h || host.endsWith(`.${h}`)) || url.pathname.length < 2) {
+    return { ok: false, error: `${art === 'a' ? 'A' : 'Az'} ${label}-mezőbe ${art} ${label}-profilod linkjét írd (pl. https://${hosts[0]}/neved).` };
+  }
+  url.protocol = 'https:';
+  if (host === 'fb.com' || host.endsWith('.fb.com')) url.hostname = 'facebook.com';
+  url.hash = '';
+  return { ok: true, url: url.toString().slice(0, 300) };
 }
 
 // A jelölőnégyzet sokféleképp érkezhet (true, "true", "on", "1") — egységesítjük.

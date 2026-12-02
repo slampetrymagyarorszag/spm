@@ -16,6 +16,7 @@ type Row = {
   availableDays?: string[];
   note?: string;
   unavailableDay?: string;
+  attendance?: string;
 };
 
 const COLUMNS: { key: keyof Row; label: string }[] = [
@@ -30,7 +31,9 @@ const COLUMNS: { key: keyof Row; label: string }[] = [
   { key: 'note', label: 'Megjegyzés' },
   { key: 'achievements', label: 'Eddigi eredmények' },
   { key: 'unavailableDay', label: 'Nem megfelelő nap' },
+  { key: 'attendance', label: 'Részvétel' },
 ];
+const ATTENDANCE: Record<string, string> = { arrived: 'Megérkezett', cancelled: 'Lemondta', noShow: 'Nem jött el' };
 
 const kindLabel = (k?: string) => (k === 'bajnoksag' ? 'Országos bajnokság' : k === 'havi-klub' ? 'Havi klub' : k || '');
 
@@ -54,7 +57,7 @@ export function SubmissionsExportTool() {
     setLoadError(null);
     try {
       const data = await client.fetch<Row[]>(
-        '*[_type == "formSubmission"] | order(submittedAt desc){_id,kind,submittedAt,name,email,stageName,entryType,contextLabel,achievements,availableDays,note,unavailableDay}', {}, { perspective: 'published' },
+        '*[_type == "formSubmission"] | order(submittedAt desc){_id,kind,submittedAt,name,email,stageName,entryType,contextLabel,achievements,availableDays,note,unavailableDay,attendance}', {}, { perspective: 'published' },
       );
       setRows(data || []);
     } catch (e: any) {
@@ -112,6 +115,7 @@ export function SubmissionsExportTool() {
       COLUMNS.map((c) => {
         let v: any = r[c.key];
         if (c.key === 'kind') v = kindLabel(r.kind);
+        if (c.key === 'attendance') v = r.attendance ? ATTENDANCE[r.attendance] || r.attendance : '';
         if (c.key === 'submittedAt' && r.submittedAt) v = submissionDate(r.submittedAt);
         if (Array.isArray(v)) v = v.join(', ');
         return csvCell(v);

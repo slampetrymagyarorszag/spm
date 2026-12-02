@@ -29,7 +29,7 @@ export function PressReleaseTool() {
       );
       setContacts(data || []);
     } catch {
-      setLoadError('A sajtólistát nem sikerült betölteni. A Lista frissítése gombbal újrapróbálhatod.');
+      setLoadError('A címlistát nem sikerült betölteni. A Lista frissítése gombbal újrapróbálhatod.');
     }
   }, [client]);
 
@@ -89,7 +89,7 @@ export function PressReleaseTool() {
           tone: failed ? 'critical' : 'positive',
           text: failed
             ? `Kiküldve ${json.sent} címre, ${failed} nem sikerült: ${(json.failed || []).map((f: any) => f.email).join(', ')}`
-            : `Kész — a közlemény kiment ${json.sent} címre.`,
+            : `Kész — a levél kiment ${json.sent} címre.`,
         });
         setConfirm(false);
       } else {
@@ -110,10 +110,10 @@ export function PressReleaseTool() {
     <Card padding={4} style={{ minHeight: '100%' }}>
       <Stack space={4}>
         <Stack space={2}>
-          <Heading size={2}>Sajtóközlemény küldése</Heading>
+          <Heading size={2}>Körlevél vagy sajtóközlemény küldése</Heading>
           <Text muted size={1}>
-            A közlemény minden címzettnek külön levélként megy ki (nem körlevélként), leiratkozó linkkel.
-            A címzetteket a szerver olvassa a sajtólistáról. Éles kiküldés előtt küldj magadnak tesztet.
+            A levél minden címzettnek külön levélként megy ki (nem körlevélként), leiratkozó linkkel.
+            A címzetteket a szerver olvassa a címlistáról; címke szerint szűrhetsz (pl. csak iskolák). A szövegben lévő linkek (pl. PDF) kattinthatók lesznek. Éles kiküldés előtt küldj magadnak tesztet.
           </Text>
         </Stack>
 
@@ -126,9 +126,9 @@ export function PressReleaseTool() {
           </Box>
 
           <Box>
-            <Label size={1} muted>A közlemény szövege (üres sor = új bekezdés)</Label>
+            <Label size={1} muted>A levél szövege (üres sor = új bekezdés)</Label>
             <Box marginTop={2}>
-              <TextArea aria-label="A közlemény szövege" rows={12} value={body} onChange={(e) => setBody(e.currentTarget.value)} />
+              <TextArea aria-label="A levél szövege" rows={12} value={body} onChange={(e) => setBody(e.currentTarget.value)} />
             </Box>
           </Box>
         </Stack>
@@ -138,7 +138,7 @@ export function PressReleaseTool() {
             <Label size={1} muted>Kiknek</Label>
             <Box marginTop={2}>
               <Select aria-label="Kiknek" value={tag} onChange={(e) => setTag(e.currentTarget.value)}>
-                <option value="">Teljes sajtólista</option>
+                <option value="">Teljes címlista (minden címke)</option>
                 {allTags.map((t) => <option key={t} value={t}>{t}</option>)}
               </Select>
             </Box>
@@ -155,7 +155,7 @@ export function PressReleaseTool() {
         {loadError ? (
           <Card padding={3} radius={2} tone="critical"><Text size={1}>{loadError}</Text></Card>
         ) : contacts === null ? (
-          <Flex align="center" gap={2}><Spinner /><Text>Sajtólista betöltése…</Text></Flex>
+          <Flex align="center" gap={2}><Spinner /><Text>Címlista betöltése…</Text></Flex>
         ) : (
           <Card padding={3} radius={2} tone="transparent" border>
             <Text size={1}>
@@ -180,7 +180,7 @@ export function PressReleaseTool() {
         <Card padding={3} radius={2} tone="caution" border>
           <Stack space={3}>
             <Text size={1}>
-              <strong>2. lépés — éles kiküldés.</strong> Ez {recipients.length} valódi újságírónak küld levelet, és nem vonható vissza.
+              <strong>2. lépés — éles kiküldés.</strong> Ez {recipients.length} valódi címzettnek küld levelet{tag ? ` („${tag}” címke)` : ' (a teljes listának)'}, és nem vonható vissza.
             </Text>
             {!confirm ? (
               <Box>

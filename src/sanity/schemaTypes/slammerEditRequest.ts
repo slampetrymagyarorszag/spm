@@ -24,6 +24,8 @@ export const slammerEditRequest = defineType({
     }),
     defineField({ name: 'bioChange', fieldset:'original', title: 'Kért bio-módosítás', type: 'text', rows: 5, readOnly: true }),
     defineField({ name: 'linksChange', fieldset:'original', title: 'Kért link-módosítás', type: 'text', rows: 3, readOnly: true }),
+    defineField({ name: 'facebookLink', fieldset:'original', title: 'Beküldött Facebook-profil', type: 'url', readOnly: true }),
+    defineField({ name: 'instagramLink', fieldset:'original', title: 'Beküldött Instagram-profil', type: 'url', readOnly: true }),
     defineField({ name: 'videoLinks', fieldset:'original', title: 'Beküldött YouTube-linkek', type: 'array', of: [{ type: 'url' }], readOnly: true }),
     defineField({ name: 'newPhoto', fieldset:'original', title: 'Beküldött új fotó', type: 'image', readOnly: true }),
     defineField({ name: 'submitterEmail', fieldset:'original', title: 'Beküldő email', type: 'string', readOnly: true }),

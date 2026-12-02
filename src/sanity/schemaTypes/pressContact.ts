@@ -5,7 +5,7 @@ import { defineField, defineType } from 'sanity';
 // honnan került fel egy cím a listára.
 export const pressContact = defineType({
   name: 'pressContact',
-  title: 'Sajtókapcsolat',
+  title: 'Címzett (sajtó, iskola)',
   type: 'document',
   fields: [
     defineField({ name: 'name', title: 'Név', type: 'string', validation: (r) => r.required() }),
@@ -13,11 +13,11 @@ export const pressContact = defineType({
       name: 'email', title: 'Email', type: 'string',
       validation: (r) => r.required().email(),
     }),
-    defineField({ name: 'outlet', title: 'Orgánum / szerkesztőség', type: 'string' }),
+    defineField({ name: 'outlet', title: 'Orgánum / intézmény', type: 'string' }),
     defineField({
       name: 'tags', title: 'Címkék', type: 'array', of: [{ type: 'string' }],
       options: { layout: 'tags' },
-      description: 'Pl. „orszagos”, „kulturalis”, „helyi”. Kiküldéskor címke szerint szűrhetsz.',
+      description: 'Pl. „sajto”, „iskola”, „budapest”. Kiküldéskor címke szerint szűrhetsz.',
     }),
     defineField({
       name: 'subscribed', title: 'Feliratkozva', type: 'boolean', initialValue: true,

@@ -44,7 +44,9 @@ export function SlammerChangesInput(_props: StringInputProps) {
       const draft = await client.getDocument(`drafts.${profile._id}`);
       const requestDraft = source === publishedSource ? draftSource : publishedSource;
       setState({ request, profile, draft, requestDraft });
-      setSelected({ facebook: profile.social?.facebook || '', instagram: profile.social?.instagram || '', bioText: request.bioChange || '' });
+      // A külön mezőben beküldött linkek előre kitöltve és kijelölve jelennek meg.
+      const proposedSocial = !!(request.facebookLink || request.instagramLink);
+      setSelected({ social: proposedSocial, facebook: request.facebookLink || profile.social?.facebook || '', instagram: request.instagramLink || profile.social?.instagram || '', bioText: request.bioChange || '' });
     } catch (e: any) { setError(e.message || 'Nem sikerült betölteni a profilt.'); }
   }, [client, id]);
   useEffect(() => { if (id) load(); }, [load, id]);
@@ -92,10 +94,11 @@ export function SlammerChangesInput(_props: StringInputProps) {
         {state.request.bioChange && compare('Bemutatkozás cseréje', 'bio', content(plain(state.profile.bio)), <TextArea aria-label="Jóváhagyott bemutatkozás" rows={9} value={selected.bioText || ''} disabled={busy || !!state.request.appliedAt} onChange={e => change('bioText', e.currentTarget.value)} />)}
         {!!state.request.videoLinks?.length && compare('Videók hozzáadása (a meglévők megmaradnak)', 'videos', content((state.profile.videos || []).join('\n')), content(state.request.videoLinks.join('\n')))}
         {state.request.activeRequest && compare('Aktív slammer státusz bekapcsolása', 'active', content(state.profile.active ? 'Aktív' : 'Nincs aktívnak jelölve'), content('Aktív szeretnék lenni'))}
-        {state.request.linksChange && <Card border padding={3}><Stack space={3}>
+        {(state.request.linksChange || state.request.facebookLink || state.request.instagramLink) && <Card border padding={3}><Stack space={3}>
           <Flex gap={3}><Checkbox id="apply-social" checked={!!selected.social} disabled={busy || !!state.request.appliedAt} onChange={e => change('social', e.currentTarget.checked)} /><Label htmlFor="apply-social">Közösségi linkek módosítása</Label></Flex>
-          <Text size={1}>Beküldött kérés (szabad szöveg):</Text>{content(state.request.linksChange)}
-          <Text size={1} muted>Írd be a jóváhagyott linkeket. A mezők kezdetben a jelenlegi értéket mutatják; kiürítésük a kijelölt link törlését jelenti.</Text>
+          <Text size={1}>Jelenleg az oldalon:</Text>{content([state.profile.social?.facebook && `Facebook: ${state.profile.social.facebook}`, state.profile.social?.instagram && `Instagram: ${state.profile.social.instagram}`].filter(Boolean).join('\n'))}
+          <Text size={1}>Beküldött kérés:</Text>{content(state.request.linksChange || [state.request.facebookLink, state.request.instagramLink].filter(Boolean).join('\n'))}
+          <Text size={1} muted>A mezőkben a beküldött link áll, ahol küldtek ilyet, máshol a jelenlegi érték. Ellenőrizd, és szükség esetén javítsd; egy mező kiürítése a link törlését jelenti.</Text>
           <label>Facebook<TextInput value={selected.facebook || ''} onChange={e => change('facebook', e.currentTarget.value)} disabled={busy || !!state.request.appliedAt} /></label>
           <label>Instagram<TextInput value={selected.instagram || ''} onChange={e => change('instagram', e.currentTarget.value)} disabled={busy || !!state.request.appliedAt} /></label>
         </Stack></Card>}

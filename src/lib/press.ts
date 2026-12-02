@@ -70,6 +70,18 @@ export function toParagraphs(body: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Már escape-elt szövegben a http(s) címekből kattintható link lesz (pl. az oktatási PDF
+ * linkje). A mondatvégi írásjel nem kerül bele a linkbe.
+ */
+export function linkify(escaped: string): string {
+  return escaped.replace(/https?:\/\/[^\s<>"']+/g, (match) => {
+    const url = match.replace(/[.,;:!?)\]]+$/, '');
+    const rest = match.slice(url.length);
+    return `<a href="${url}" style="color:#b13bd6">${url}</a>${rest}`;
+  });
+}
+
 export function renderPressEmailHtml(input: {
   subject: string;
   body: string;
@@ -80,7 +92,7 @@ export function renderPressEmailHtml(input: {
   const org = input.orgName || 'Slam Poetry Magyarország';
   const site = input.siteUrl || 'https://slampoetry.hu';
   const paras = toParagraphs(input.body)
-    .map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, '<br>')}</p>`)
+    .map((p) => `<p style="margin:0 0 14px">${linkify(esc(p)).replace(/\n/g, '<br>')}</p>`)
     .join('\n  ');
   return `<div style="font-family:Inter,Arial,sans-serif;line-height:1.6;color:#17171c;max-width:600px">
   <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px">${esc(input.subject)}</h1>
@@ -88,7 +100,7 @@ export function renderPressEmailHtml(input: {
   <hr style="border:0;border-top:1px solid #e4e4e7;margin:28px 0 12px">
   <p style="color:#5a5560;font-size:12px;margin:0">
     ${esc(org)} · <a href="${esc(site)}" style="color:#b13bd6">${esc(site.replace(/^https?:\/\//, ''))}</a><br>
-    Ezt a levelet sajtólistánk tagjaként kaptad.
+    Ezt a levelet azért kaptad, mert ez a cím szerepel a címlistánkon.
     <a href="${esc(input.unsubscribeUrl)}" style="color:#5a5560">Leiratkozás</a>
   </p>
 </div>`;

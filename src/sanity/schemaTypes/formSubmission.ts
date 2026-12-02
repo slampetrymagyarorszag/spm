@@ -33,12 +33,23 @@ export const formSubmission = defineType({
     }),
     defineField({ name: 'note', title: 'Megjegyzés a jelentkezőtől', type: 'text', rows: 3 }),
     defineField({ name: 'unavailableDay', title: 'Nem megfelelő nap', type: 'text', rows: 2 }),
+    // A „Beléptetés” eszköz tölti ki a havi klub estéjén.
+    defineField({
+      name: 'attendance', title: 'Részvétel (beléptetés)', type: 'string',
+      options: { list: [
+        { title: 'Megérkezett', value: 'arrived' },
+        { title: 'Lemondta', value: 'cancelled' },
+        { title: 'Nem jött el (nem mondta le)', value: 'noShow' },
+      ] },
+    }),
+    defineField({ name: 'attendanceAt', title: 'Részvétel rögzítve', type: 'datetime' }),
+    defineField({ name: 'attendanceBy', title: 'Ki rögzítette', type: 'string' }),
   ],
   orderings: [{ title: 'Legújabb', name: 'newest', by: [{ field: 'submittedAt', direction: 'desc' }] }],
   preview: {
-    select: { name: 'name', stageName: 'stageName', kind: 'kind', submittedAt: 'submittedAt', context: 'contextLabel' },
-    prepare: ({ name, stageName, kind, submittedAt, context }: any) => ({
-      title: name || stageName || 'Jelentkezés',
+    select: { name: 'name', stageName: 'stageName', kind: 'kind', submittedAt: 'submittedAt', context: 'contextLabel', attendance: 'attendance' },
+    prepare: ({ name, stageName, kind, submittedAt, context, attendance }: any) => ({
+      title: (attendance === 'arrived' ? '✅ ' : attendance === 'noShow' ? '❌ ' : attendance === 'cancelled' ? '↩️ ' : '') + (name || stageName || 'Jelentkezés'),
       subtitle:
         (kind === 'bajnoksag' ? '🏆 Bajnokság' : '🎤 Havi klub') +
         (context ? ` · ${context}` : '') +

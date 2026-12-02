@@ -6,6 +6,7 @@ import { structure } from './src/sanity/structure';
 import { promoteEventTipAction } from './src/sanity/actions/promoteEventTip';
 import { EditorialDashboardTool } from './src/sanity/tools/EditorialDashboardTool';
 import { HelpTool } from './src/sanity/tools/HelpTool';
+import { CheckInTool } from './src/sanity/tools/CheckInTool';
 
 const projectId =
   (import.meta as any).env?.PUBLIC_SANITY_PROJECT_ID ?? process.env.PUBLIC_SANITY_PROJECT_ID!;
@@ -21,6 +22,7 @@ export default defineConfig({
   tools: (prev) => [
     { name: 'attekintes', title: 'Kezdőlap', component: EditorialDashboardTool },
     ...prev.filter(tool => tool.name === 'structure'),
+    { name: 'beleptetes', title: 'Beléptetés', component: CheckInTool },
     { name: 'sugo', title: 'Súgó', component: HelpTool },
   ],
   schema: { types: schemaTypes },
